@@ -545,7 +545,8 @@ function renderHome() {
       <span class="badge ${state.premium ? "teal" : ""}">${esc(state.premium ? cfgText("badge_premium", "PREMIUM") : cfgText("badge_demo", "DEMO"))}</span>
     </div>
 
-    <div style="margin-bottom:14px">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <input class="input" id="home-search" placeholder="${esc(cfgText("home_search_hint", "Search lectures"))}" value="${esc(state.searchQuery)}" />
     </div>
 
@@ -702,7 +703,7 @@ function renderSettings() {
         <label class="switch"><input type="checkbox" id="theme-toggle" ${theme === "dark" ? "checked" : ""} /><span class="slider"></span></label>
       </div>
       <div class="row">
-        ${["crimson", "indigo", "emerald", "amber"].map((a) => `<button class="btn sm ${accent === a ? "" : "soft"}" data-accent="${a}">${a[0].toUpperCase() + a.slice(1)}</button>`).join("")}
+        ${["crimson", "ocean", "emerald", "violet", "amber", "rose"].map((a) => `<button class="btn sm ${accent === a ? "" : "soft"}" data-accent="${a}">${a[0].toUpperCase() + a.slice(1)}</button>`).join("")}
       </div>
     </div>
 
@@ -903,13 +904,21 @@ function render() {
   const showDl = cfgBool("enable_downloader", true);
   if (!showDl && state.tab === "downloader") state.tab = "home";
 
+  const SVG = {
+    home: `<svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>`,
+    library: `<svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+    downloader: `<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+    settings: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    about: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
+    admin: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+  };
   const navItems = [
-    ["home", "🏠", cfgText("tab_home", "Home")],
-    ["library", "📚", cfgText("tab_library", "Library")],
-    ...(showDl ? [["downloader", "⬇", cfgText("tab_downloader", "Downloader")]] : []),
-    ["settings", "⚙", cfgText("tab_settings", "Settings")],
-    ["about", "ℹ", cfgText("tab_about", "About")],
-    ...(state.adminToken ? [["admin", "🛡", cfgText("tab_admin", "Admin")]] : []),
+    ["home", SVG.home, cfgText("tab_home", "Home")],
+    ["library", SVG.library, cfgText("tab_library", "Library")],
+    ...(showDl ? [["downloader", SVG.downloader, cfgText("tab_downloader", "Download")]] : []),
+    ["settings", SVG.settings, cfgText("tab_settings", "Settings")],
+    ["about", SVG.about, cfgText("tab_about", "About")],
+    ...(state.adminToken ? [["admin", SVG.admin, cfgText("tab_admin", "Admin")]] : []),
   ];
 
   let mainHtml = "";
@@ -927,12 +936,12 @@ function render() {
           <span class="brand-title">${esc(cfgText("app_name", "Itachi Universe"))}</span>
           <span class="badge ${state.premium ? "teal" : ""}">${state.premium ? "PRO" : "DEMO"}</span>
         </div>
-        ${navItems.map(([id, ic, lbl]) => `<button class="nav-btn ${state.tab === id ? "active" : ""}" data-tab="${id}"><span>${ic}</span><span>${esc(lbl)}</span></button>`).join("")}
+        ${navItems.map(([id, ic, lbl]) => `<button class="nav-btn ${state.tab === id ? "active" : ""}" data-tab="${id}"><span style="display:inline-flex;width:18px;height:18px">${ic}</span><span>${esc(lbl)}</span></button>`).join("")}
       </aside>
       <main class="main-area">${mainHtml}</main>
     </div>
     <nav class="mobile-nav">
-      ${navItems.map(([id, ic, lbl]) => `<button class="mnav-btn ${state.tab === id ? "active" : ""}" data-tab="${id}"><span>${ic}</span><span>${esc(lbl)}</span></button>`).join("")}
+      ${navItems.map(([id, ic, lbl]) => `<button class="mnav-btn ${state.tab === id ? "active" : ""}" data-tab="${id}"><span class="mnav-pill">${ic}</span><span class="mnav-lbl">${esc(lbl)}</span></button>`).join("")}
     </nav>
     ${renderPlayerModal()}${renderPdfModal()}
   `;
@@ -1233,3 +1242,39 @@ render();
 loadConfig();
 loadCatalog();
 loadMeta();
+
+// ---- Native-feel Pull-to-Refresh ----
+(function setupPullToRefresh() {
+  let startY = 0;
+  let pulling = false;
+  const ind = () => document.getElementById("ptr-indicator");
+  window.addEventListener("touchstart", (e) => {
+    if (window.scrollY <= 2 && e.touches.length === 1 && !state.player && !state.pdfModal) {
+      startY = e.touches[0].clientY;
+      pulling = true;
+    }
+  }, { passive: true });
+  window.addEventListener("touchmove", (e) => {
+    if (!pulling) return;
+    const dy = e.touches[0].clientY - startY;
+    const el = ind();
+    if (!el) return;
+    if (dy > 62) {
+      el.textContent = "Release to refresh";
+      el.classList.add("show");
+    } else {
+      el.classList.remove("show");
+    }
+  }, { passive: true });
+  window.addEventListener("touchend", (e) => {
+    if (!pulling) return;
+    pulling = false;
+    const el = ind();
+    if (el && el.classList.contains("show")) {
+      el.textContent = "Refreshing...";
+      Promise.allSettled([loadConfig(), loadCatalog()]).finally(() => {
+        setTimeout(() => el.classList.remove("show"), 350);
+      });
+    }
+  }, { passive: true });
+})();
