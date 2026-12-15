@@ -50,8 +50,9 @@ if (typeof window !== "undefined") {
     }
   };
   window.ItachiHandleBack = () => {
-    if (state.player) { closePlayer(); return true; }
     if (state.pdfModal) { state.pdfModal = null; render(); return true; }
+    if (state.player) { closePlayer(); return true; }
+    if (state.showAuth && (state.demoSkipped || state.premium || state.adminToken)) { state.showAuth = false; render(); return true; }
     if (state.navPath && state.navPath.length > 0) { state.navPath.pop(); render(); return true; }
     if (state.tab === "downloader" && state.dlSubTab === "saved") { state.dlSubTab = "download"; render(); return true; }
     if (state.tab !== "home") { state.tab = "home"; render(); return true; }
@@ -88,6 +89,9 @@ const state = {
   // Player modal state
   player: null, // { title, protectedCourse, loading, error, streams, activeIdx, url, kind, audioUrl, encrypted }
   pdfModal: null, // { title, url }
+  demoSkipped: localStorage.getItem("itachi_demo_ok") === "1",
+  showAuth: false,
+  playerSpeed: 1,
   // Admin state
   adminSubTab: "control", // control | keys
   adminStats: null,
@@ -262,6 +266,8 @@ async function openCourseLecture(lec) {
     return;
   }
   state.player = {
+    lectureId: lec.id,
+    hasPdf: !!lec.has_pdf,
     title: lec.title,
     protectedCourse: true,
     loading: true,
@@ -542,7 +548,7 @@ function renderHome() {
         <div class="sub">${esc(cfgText("home_greeting", "Welcome back"))}</div>
         <h1>${esc(cfgText("app_name", "Itachi Universe"))}</h1>
       </div>
-      <span class="badge ${state.premium ? "teal" : ""}">${esc(state.premium ? cfgText("badge_premium", "PREMIUM") : cfgText("badge_demo", "DEMO"))}</span>
+      <button class="badge ${state.premium ? "teal" : ""}" id="open-auth-btn" style="cursor:pointer">${esc(state.premium ? cfgText("badge_premium", "PREMIUM") : "SIGN IN / DEMO")}</button>
     </div>
 
     <div class="search-wrap">
@@ -853,6 +859,159 @@ function renderPdfModal() {
   `;
 }
 
+
+const BACK_SVG = `<svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
+const HOME_SVG = `<svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>`;
+
+function getUpNextLectures(lecId) {
+  if (!lecId) return [];
+  for (const b of state.batches) {
+    if ((b.lectures || []).some((l) => l.id === lecId)) return b.lectures || [];
+    for (const s of b.subjects || []) {
+      if ((s.lectures || []).some((l) => l.id === lecId)) return s.lectures || [];
+      for (const u of s.units || []) {
+        if ((u.lectures || []).some((l) => l.id === lecId)) return u.lectures || [];
+      }
+    }
+  }
+  return [];
+}
+
+function renderAuthScreen() {
+  const canBack = state.demoSkipped || state.premium || state.adminToken;
+  return `
+    <div class="auth-screen">
+      <div class="auth-card col">
+        ${canBack ? `<div class="row" style="margin-bottom:4px"><button class="icon-btn" id="auth-back">${BACK_SVG}</button><span class="sub" style="margin:0">Back to App</span></div>` : ""}
+        <div class="card col" style="padding:24px 20px;text-align:center">
+          <div class="auth-logo">IU</div>
+          <h1 style="margin:0;font-size:24px;font-weight:800">${esc(cfgText("app_name", "Itachi Universe"))}</h1>
+          <div class="sub" style="margin-bottom:8px">Sign in with your Premium Key or Password</div>
+          <div class="sub" style="font-size:11px;opacity:0.75;margin-bottom:10px">Device ID: ${esc(state.deviceId)}</div>
+          <input class="input" id="auth-key-input" placeholder="Premium Key (XXXX-XXXX-XXXX-XXXX)" />
+          <button class="btn" id="auth-activate-btn" style="width:100%">Activate Premium Key</button>
+          <div class="sep"></div>
+          <input class="input" id="auth-pw-input" type="password" placeholder="Or login with password" />
+          <button class="btn soft" id="auth-pw-btn" style="width:100%">Password Login</button>
+          <div class="sep"></div>
+          <button class="btn outline" id="auth-demo-btn" style="width:100%">Continue in Demo Mode →</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderFolderScreen() {
+  const cur = state.navPath[state.navPath.length - 1];
+  const title = cur?.item?.title || "Folder";
+  const depthLbl = cur?.type === "batch" ? "Batch Subjects" : cur?.type === "subject" ? "Subject Units" : "Unit Lectures";
+  return `
+    <div class="screen-page">
+      <header class="top-app-bar">
+        <button class="icon-btn" id="folder-back" aria-label="Back">${BACK_SVG}</button>
+        <div class="top-bar-title">
+          <h2>${esc(title)}</h2>
+          <div class="sub">${esc(depthLbl)}</div>
+        </div>
+        <button class="icon-btn" id="folder-home" aria-label="Home">${HOME_SVG}</button>
+      </header>
+      <div class="screen-body">
+        ${renderBrowseArea()}
+      </div>
+    </div>
+  `;
+}
+
+function renderPdfScreen() {
+  const pm = state.pdfModal;
+  if (!pm) return "";
+  const viewerUrl = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(pm.url)}`;
+  return `
+    <div class="screen-page">
+      <header class="top-app-bar">
+        <button class="icon-btn" id="close-pdf" aria-label="Back">${BACK_SVG}</button>
+        <div class="top-bar-title">
+          <h2>${esc(pm.title || "PDF Notes")}</h2>
+          <div class="sub">Online PDF Reader</div>
+        </div>
+        <a class="btn sm soft" href="${esc(pm.url)}" target="_blank" rel="noopener">⬇ Save</a>
+      </header>
+      <iframe class="pdf-page-frame" src="${esc(viewerUrl)}" allow="fullscreen"></iframe>
+    </div>
+  `;
+}
+
+function renderPlayerScreen() {
+  const p = state.player;
+  if (!p) return "";
+  const wmText = cfgStr("watermark_text", "") || state.deviceId;
+  const upNext = p.lectureId ? getUpNextLectures(p.lectureId) : [];
+  return `
+    <div class="screen-page">
+      <header class="top-app-bar">
+        <button class="icon-btn" id="close-player" aria-label="Back">${BACK_SVG}</button>
+        <div class="top-bar-title">
+          <h2>${esc(p.title || "Video Player")}</h2>
+          <div class="sub">${p.protectedCourse ? (p.encrypted ? "Encrypted HD Stream" : "Course Lecture Player") : "Online Stream Player"}</div>
+        </div>
+      </header>
+
+      <div class="player-page-stage" oncontextmenu="return false">
+        ${p.loading ? `<div style="height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600">Loading secure stream...</div>`
+        : p.error ? `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--danger);padding:20px;text-align:center;gap:10px"><div>${esc(p.error)}</div><button class="btn sm" id="close-player-err">Go Back</button></div>`
+        : `
+          <video id="itachi-video" controls playsinline autoplay></video>
+          ${cfgBool("show_player_watermark", true) ? `<div class="watermark">${esc(wmText)}</div>` : ""}
+        `}
+      </div>
+
+      ${!p.loading && !p.error ? `
+        <div class="player-controls-bar">
+          <div class="row">
+            <button class="btn sm soft" id="pl-back10">⏪ 10s</button>
+            <button class="btn sm" id="pl-toggle">⏯</button>
+            <button class="btn sm soft" id="pl-fwd10">10s ⏩</button>
+            <button class="btn sm soft" id="pl-speed">${state.playerSpeed}x</button>
+          </div>
+          <button class="btn sm outline" id="pl-fs">⛶ Fullscreen</button>
+        </div>` : ""}
+
+      <div class="screen-body col">
+        <div class="card col">
+          <div style="font-weight:800;font-size:16px;line-height:1.3">${esc(p.title || "Lecture")}</div>
+          ${(p.streams || []).length > 1 ? `
+            <div class="row">
+              <span class="sub" style="margin:0">Quality:</span>
+              ${p.streams.map((s, idx) => `<button class="btn sm ${idx === p.activeIdx ? "" : "soft"}" data-switch-qual="${idx}">${esc(s.label || s.quality || ("Stream " + (idx + 1)))}</button>`).join("")}
+            </div>` : ""}
+          <div class="row">
+            ${p.lectureId && p.hasPdf ? `<button class="btn sm outline" data-open-pdf="${p.lectureId}">📄 Open Notes PDF</button>` : ""}
+            ${p.lectureId && cfgBool("enable_lecture_downloads", true) ? `<button class="btn sm soft" data-dl-lec="${p.lectureId}">⬇ Download Lecture</button>` : ""}
+          </div>
+        </div>
+
+        ${upNext.length > 1 ? `
+          <div class="section-title">Up Next in This Section (${upNext.length})</div>
+          ${upNext.map((l) => `
+            <div class="lec-card" style="${l.id === p.lectureId ? "border-color:var(--primary);background:var(--primary-soft)" : ""}">
+              <div class="lec-thumb" data-play-lec="${l.id}">
+                ${l.thumbnail ? `<img src="${esc(l.thumbnail)}" alt="" />` : `<span style="font-size:20px">▶</span>`}
+                ${l.duration ? `<span class="dur-pill">${fmtDur(l.duration)}</span>` : ""}
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">${esc(l.title)}</div>
+                <div class="row">
+                  <button class="btn sm ${l.id === p.lectureId ? "soft" : ""}" data-play-lec="${l.id}">${l.id === p.lectureId ? "Now Playing" : "▶ Play"}</button>
+                  ${l.has_pdf ? `<button class="btn sm outline" data-open-pdf="${l.id}">PDF</button>` : ""}
+                </div>
+              </div>
+            </div>
+          `).join("")}` : ""}
+      </div>
+    </div>
+  `;
+}
+
 function renderPlayerModal() {
   const p = state.player;
   if (!p) return "";
@@ -898,6 +1057,28 @@ function render() {
         </div>
       </div>`;
     document.getElementById("maint-retry")?.addEventListener("click", loadConfig);
+    return;
+  }
+
+  // Dedicated Full-Screen Activity Routing (feels like real multi-screen Android Activities!)
+  if (state.pdfModal) {
+    root.innerHTML = renderPdfScreen();
+    bindEvents();
+    return;
+  }
+  if (state.player) {
+    root.innerHTML = renderPlayerScreen();
+    bindEvents();
+    return;
+  }
+  if (state.showAuth || (!state.premium && !state.adminToken && !state.demoSkipped)) {
+    root.innerHTML = renderAuthScreen();
+    bindEvents();
+    return;
+  }
+  if (state.navPath && state.navPath.length > 0 && (state.tab === "home" || state.tab === "library")) {
+    root.innerHTML = renderFolderScreen();
+    bindEvents();
     return;
   }
 
@@ -1211,6 +1392,80 @@ function bindEvents() {
 
   // Player modal events
   document.getElementById("close-player")?.addEventListener("click", closePlayer);
+  document.getElementById("close-player-err")?.addEventListener("click", closePlayer);
+  document.getElementById("folder-back")?.addEventListener("click", () => { state.navPath.pop(); render(); });
+  document.getElementById("folder-home")?.addEventListener("click", () => { state.navPath = []; state.tab = "home"; render(); });
+  document.getElementById("open-auth-btn")?.addEventListener("click", () => { if (!state.premium) { state.showAuth = true; render(); } });
+  document.getElementById("auth-back")?.addEventListener("click", () => { state.showAuth = false; render(); });
+  document.getElementById("auth-demo-btn")?.addEventListener("click", () => {
+    state.demoSkipped = true;
+    state.showAuth = false;
+    localStorage.setItem("itachi_demo_ok", "1");
+    render();
+  });
+  document.getElementById("auth-activate-btn")?.addEventListener("click", async () => {
+    const key = (document.getElementById("auth-key-input")?.value || "").trim();
+    if (!key) { toast("Enter your Premium Key"); return; }
+    try {
+      const res = await api("POST", "/activate", { key, device_id: state.deviceId });
+      state.token = res.token || "";
+      state.premium = true;
+      state.showAuth = false;
+      state.demoSkipped = true;
+      localStorage.setItem("itachi_token", state.token);
+      localStorage.setItem("itachi_demo_ok", "1");
+      syncNativeTokens();
+      toast("Premium activated!");
+      loadCatalog();
+      render();
+    } catch (e) { toast(e.message || "Activation failed"); }
+  });
+  document.getElementById("auth-pw-btn")?.addEventListener("click", async () => {
+    const password = (document.getElementById("auth-pw-input")?.value || "").trim();
+    if (!password) { toast("Enter your password"); return; }
+    try {
+      const res = await api("POST", "/login", { password, device_id: state.deviceId });
+      state.token = res.token || "";
+      state.premium = true;
+      state.showAuth = false;
+      state.demoSkipped = true;
+      localStorage.setItem("itachi_token", state.token);
+      localStorage.setItem("itachi_demo_ok", "1");
+      syncNativeTokens();
+      toast("Logged in!");
+      loadCatalog();
+      render();
+    } catch (e) { toast(e.message || "Login failed"); }
+  });
+
+  // Dedicated Player Screen quick controls
+  document.getElementById("pl-back10")?.addEventListener("click", () => {
+    const v = document.getElementById("itachi-video");
+    if (v) v.currentTime = Math.max(0, (v.currentTime || 0) - 10);
+  });
+  document.getElementById("pl-fwd10")?.addEventListener("click", () => {
+    const v = document.getElementById("itachi-video");
+    if (v) v.currentTime = Math.min(v.duration || 99999, (v.currentTime || 0) + 10);
+  });
+  document.getElementById("pl-toggle")?.addEventListener("click", () => {
+    const v = document.getElementById("itachi-video");
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {}); else v.pause();
+  });
+  document.getElementById("pl-speed")?.addEventListener("click", (e) => {
+    const speeds = [1, 1.25, 1.5, 1.75, 2, 0.75];
+    const next = speeds[(speeds.indexOf(state.playerSpeed) + 1) % speeds.length];
+    state.playerSpeed = next;
+    const v = document.getElementById("itachi-video");
+    if (v) v.playbackRate = next;
+    e.currentTarget.textContent = `${next}x`;
+  });
+  document.getElementById("pl-fs")?.addEventListener("click", () => {
+    const v = document.getElementById("itachi-video");
+    if (!v) return;
+    if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  });
   document.querySelectorAll("[data-switch-qual]").forEach((el) => el.addEventListener("click", () => {
     const idx = Number(el.dataset.switchQual);
     const st = state.player?.streams?.[idx];

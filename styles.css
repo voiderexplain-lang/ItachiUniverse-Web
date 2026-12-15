@@ -495,3 +495,125 @@ body.theme-light .mobile-nav {
   font-size: 13px; font-weight: 600;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 }
+
+/* ---- Dedicated Full-Screen Activity Pages (Native Multi-Screen Feel) ---- */
+.screen-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  animation: screen-slide-in 0.2s cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+@keyframes screen-slide-in {
+  from { opacity: 0.7; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.top-app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  min-height: 58px;
+  background: rgba(18, 17, 18, 0.82);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border-bottom: 1px solid var(--border);
+}
+body.theme-light .top-app-bar {
+  background: rgba(255, 255, 255, 0.86);
+}
+.icon-btn {
+  width: 38px; height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+  transition: transform 0.13s ease, background 0.15s ease;
+}
+.icon-btn:active { transform: scale(0.9); }
+.icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.top-bar-title {
+  flex: 1; min-width: 0;
+}
+.top-bar-title h2 {
+  margin: 0; font-size: 17px; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.top-bar-title .sub {
+  margin: 1px 0 0; font-size: 11.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.screen-body {
+  flex: 1;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 14px 14px 36px;
+}
+
+/* Dedicated Full-Screen Video Player Page */
+.player-page-stage {
+  position: sticky;
+  top: 58px;
+  z-index: 30;
+  background: #000;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 56vh;
+  overflow: hidden;
+  user-select: none;
+}
+.player-page-stage video {
+  width: 100%; height: 100%; display: block; object-fit: contain; background: #000;
+}
+.player-controls-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--surface);
+  backdrop-filter: var(--blur);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Dedicated Full-Screen PDF Reader Page */
+.pdf-page-frame {
+  flex: 1;
+  width: 100%;
+  min-height: calc(100vh - 58px);
+  border: none;
+  background: #fff;
+}
+
+/* Dedicated Welcome / Login Screen */
+.auth-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  animation: page-enter 0.22s ease;
+}
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+}
+.auth-logo {
+  width: 68px; height: 68px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, var(--primary), #a855f7);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 28px; font-weight: 800;
+  box-shadow: 0 12px 30px var(--primary-glow);
+  margin: 0 auto 14px;
+}
