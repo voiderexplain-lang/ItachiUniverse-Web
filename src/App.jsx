@@ -128,24 +128,42 @@ export default function App() {
   const handlePlayLecture = useCallback(
     async (lec) => {
       if (!lec) return;
-      // Play FREE lectures directly on the website!
+      // Play FREE lectures via backend /play/{id}/streams (AES-256 encrypted Cloudflare Worker / direct streams — NO YouTube iframe!)
       if (lec.free) {
-        showToast("Loading free lecture video...");
+        showToast("Loading encrypted stream...");
         try {
-          const res = await apiFetch("GET", `/play/${lec.id}/video`);
-          const url =
-            res?.kind === "link" && res?.url
-              ? res.url
-              : `${API_BASE}/media/${lec.id}/video`;
-          setVideoPreview({
-            title: lec.title || "Free Lecture",
-            url,
-            kind: url.toLowerCase().includes(".m3u8") ? "hls" : "video",
-          });
+          const res = await apiFetch("GET", `/play/${lec.id}/streams`);
+          if (res?.kind === "stream") {
+            setVideoPreview({
+              title: lec.title || "Free Lecture",
+              url: `${API_BASE}/media/${lec.id}/video`,
+              kind: "video",
+              encrypted: true,
+              streams: [],
+            });
+            return;
+          }
+          const streams = Array.isArray(res?.streams) ? res.streams : [];
+          const primaryUrl = res?.url || (streams[0]?.url || "");
+          if (primaryUrl || streams.length > 0) {
+            setVideoPreview({
+              title: lec.title || "Free Lecture",
+              url: primaryUrl,
+              audioUrl: res?.audio_url || "",
+              kind:
+                res?.kind === "hls" || primaryUrl.toLowerCase().includes(".m3u8")
+                  ? "hls"
+                  : "video",
+              encrypted: Boolean(res?.encrypted),
+              streams,
+            });
+            return;
+          }
+          showToast("Stream unavailable right now.");
           return;
         } catch (err) {
           if (err?.status !== 403) {
-            showToast(err?.message || "Could not load video.");
+            showToast(err?.message || "Could not extract encrypted stream.");
             return;
           }
         }
