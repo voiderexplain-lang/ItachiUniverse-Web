@@ -125,12 +125,39 @@ export default function App() {
     nav("/login", { replace: true });
   }, [nav, showToast]);
 
-  const handlePlayLecture = useCallback((lec) => {
-    setApkPopup({
-      title: lec?.title || "Lecture Video",
-      lecture: lec || null,
-    });
-  }, []);
+  const handlePlayLecture = useCallback(
+    async (lec) => {
+      if (!lec) return;
+      // Play FREE lectures directly on the website!
+      if (lec.free) {
+        showToast("Loading free lecture video...");
+        try {
+          const res = await apiFetch("GET", `/play/${lec.id}/video`);
+          const url =
+            res?.kind === "link" && res?.url
+              ? res.url
+              : `${API_BASE}/media/${lec.id}/video`;
+          setVideoPreview({
+            title: lec.title || "Free Lecture",
+            url,
+            kind: url.toLowerCase().includes(".m3u8") ? "hls" : "video",
+          });
+          return;
+        } catch (err) {
+          if (err?.status !== 403) {
+            showToast(err?.message || "Could not load video.");
+            return;
+          }
+        }
+      }
+      // Paid / App-only lecture -> Show Download App Popup
+      setApkPopup({
+        title: lec?.title || "Lecture Video",
+        lecture: lec || null,
+      });
+    },
+    [showToast]
+  );
 
   const handleOpenPdf = useCallback(
     async (lec) => {
@@ -138,13 +165,21 @@ export default function App() {
       showToast("Opening PDF notes...");
       try {
         const res = await apiFetch("GET", `/play/${lec.id}/pdf`);
-        const url = res?.url || `${API_BASE}/media/${lec.id}/pdf`;
+        const url =
+          res?.kind === "link" && res?.url
+            ? res.url
+            : `${API_BASE}/media/${lec.id}/pdf`;
         setPdfModal({ title: lec.title || "PDF Notes", url });
-      } catch {
-        setPdfModal({
-          title: lec.title || "PDF Notes",
-          url: `${API_BASE}/media/${lec.id}/pdf`,
-        });
+      } catch (err) {
+        if (err?.status === 403) {
+          showToast("This PDF is available inside the Android App.");
+          setApkPopup({
+            title: lec.title || "Premium PDF Notes",
+            lecture: lec,
+          });
+        } else {
+          showToast(err?.message || "Could not open PDF notes.");
+        }
       }
     },
     [showToast]

@@ -31,19 +31,46 @@ export default function SettingsPage({
       </div>
 
       <div className="grid-2">
-        {/* Account Card */}
+        {/* Account Card — Zero Overlap Layout */}
         <div className="card col">
-          <div className="card-row">
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
             <span className="avatar-circle" style={{ width: 46, height: 46, fontSize: 18 }}>
               {displayName.charAt(0).toUpperCase()}
             </span>
-            <div className="card-body">
-              <div style={{ fontWeight: 800, fontSize: 16 }}>{displayName}</div>
-              <div className="sub">{user?.email || user?.phone || "Web Account"}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  marginBottom: 4,
+                }}
+              >
+                <span
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 16,
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {displayName}
+                </span>
+                <span className={`badge ${user?.is_premium ? "teal" : ""}`}>
+                  <ShieldCheck size={12} /> {user?.is_premium ? "PRO" : "FREE"}
+                </span>
+              </div>
+              <div
+                className="sub"
+                style={{
+                  fontSize: 13,
+                  overflowWrap: "anywhere",
+                  wordBreak: "break-word",
+                }}
+              >
+                {user?.email || user?.phone || "Web Account"}
+              </div>
             </div>
-            <span className={`badge ${user?.is_premium ? "teal" : ""}`}>
-              <ShieldCheck size={12} /> {user?.is_premium ? "PRO" : "FREE"}
-            </span>
           </div>
 
           <div className="sep" />

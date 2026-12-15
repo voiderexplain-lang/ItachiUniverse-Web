@@ -1,12 +1,21 @@
 import React, { useEffect, useRef } from "react";
 import Hls from "hls.js";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+
+function extractYoutubeId(url) {
+  if (!url) return "";
+  const m = String(url).match(
+    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|live\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i
+  );
+  return m ? m[1] : "";
+}
 
 export default function VideoPreviewModal({ video, onClose }) {
   const videoRef = useRef(null);
+  const ytId = video?.url ? extractYoutubeId(video.url) : "";
 
   useEffect(() => {
-    if (!video || !video.url || !videoRef.current) return;
+    if (!video || !video.url || ytId || !videoRef.current) return;
     const el = videoRef.current;
     let hls = null;
     const isHls =
@@ -15,7 +24,7 @@ export default function VideoPreviewModal({ video, onClose }) {
       video.url.includes("/dl/hls/");
 
     if (isHls && Hls.isSupported()) {
-      hls = new Hls({ maxBufferLength: 20, maxMaxBufferLength: 40 });
+      hls = new Hls({ maxBufferLength: 25, maxMaxBufferLength: 50 });
       hls.loadSource(video.url);
       hls.attachMedia(el);
       hls.on(Hls.Events.MANIFEST_PARSED, () => el.play().catch(() => {}));
@@ -26,38 +35,55 @@ export default function VideoPreviewModal({ video, onClose }) {
 
     return () => {
       if (hls) hls.destroy();
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
     };
-  }, [video]);
+  }, [video, ytId]);
 
   if (!video) return null;
 
   return (
-    <div className="pdf-screen">
+    <div className="video-screen">
       <header className="top-app-bar">
         <button className="icon-btn" onClick={onClose} aria-label="Back">
           <ArrowLeft size={19} />
         </button>
         <div className="top-bar-title">
-          <h2>{video.title || "Video Preview"}</h2>
-          <div className="sub">Online Stream Preview</div>
+          <h2>{video.title || "Video Player"}</h2>
+          <div className="sub" style={{ fontSize: 11.5 }}>
+            {ytId ? "YouTube Free Player" : "In-Browser Video Player"}
+          </div>
         </div>
+        <a
+          className="btn xs soft"
+          href={video.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <ExternalLink size={13} /> Open
+        </a>
       </header>
-      <div
-        style={{
-          flex: 1,
-          background: "#000",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <video
-          ref={videoRef}
-          controls
-          playsInline
-          autoPlay
-          style={{ width: "100%", maxHeight: "82dvh", background: "#000" }}
-        />
+
+      <div className="video-stage">
+        {ytId ? (
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1`}
+            title={video.title || "Video"}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowFullScreen
+            style={{
+              width: "100%",
+              maxWidth: 960,
+              aspectRatio: "16 / 9",
+              border: 0,
+              borderRadius: 14,
+              background: "#000",
+            }}
+          />
+        ) : (
+          <video ref={videoRef} controls playsInline autoPlay />
+        )}
       </div>
     </div>
   );

@@ -150,7 +150,7 @@ button, input {
   width: 100%;
   max-width: 1220px;
   margin: 0 auto;
-  padding: clamp(14px, 3vw, 28px) clamp(14px, 3.2vw, 32px) calc(104px + env(safe-area-inset-bottom, 0px));
+  padding: clamp(14px, 3vw, 28px) clamp(14px, 3.2vw, 32px) calc(136px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Floating Mobile Bottom Dock */

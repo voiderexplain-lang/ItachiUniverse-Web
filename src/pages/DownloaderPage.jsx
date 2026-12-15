@@ -1,6 +1,23 @@
 import React, { useState } from "react";
-import { Play, Download, Copy, Plus, Trash2, RefreshCw } from "lucide-react";
+import {
+  Play,
+  Download,
+  Copy,
+  Plus,
+  Trash2,
+  Search,
+  Upload,
+  X,
+  Bookmark,
+  Link2,
+} from "lucide-react";
 import { API_BASE, apiFetch, extractUrl, fmtDur } from "../api.js";
+
+function absUrl(u) {
+  if (!u) return "";
+  if (u.startsWith("http://") || u.startsWith("https://")) return u;
+  return `${API_BASE}${u.startsWith("/") ? "" : "/"}${u}`;
+}
 
 export default function DownloaderPage({ showToast, onPlayPreview }) {
   const [subTab, setSubTab] = useState("download");
@@ -26,10 +43,10 @@ export default function DownloaderPage({ showToast, onPlayPreview }) {
     localStorage.setItem("itachi_saved_streams", JSON.stringify(next));
   }
 
-  async function checkUrl(raw) {
-    const clean = extractUrl(raw);
+  async function inspectLink(rawUrl) {
+    const clean = extractUrl(rawUrl ?? urlInput);
     if (!clean) {
-      setError("Paste a valid http/https video link.");
+      setError("Please paste a valid video or media URL.");
       return;
     }
     setUrlInput(clean);
@@ -38,119 +55,104 @@ export default function DownloaderPage({ showToast, onPlayPreview }) {
     setResult(null);
     setQualIdx(0);
     try {
-      const data = await apiFetch("POST", "/dl/inspect", { url: clean });
-      setResult(data);
-    } catch (e) {
-      setError(e.message || "Could not extract video link.");
+      const res = await apiFetch("POST", "/dl/extract", { url: clean });
+      const list = Array.isArray(res?.qualities)
+        ? res.qualities
+        : Array.isArray(res?.formats)
+        ? res.formats
+        : [];
+      setResult({ ...res, qualities: list });
+      if (list.length === 0) {
+        setError("No downloadable streams found for this link.");
+      }
+    } catch (err) {
+      setError(err.message || "Could not extract video from this link.");
     } finally {
       setBusy(false);
     }
   }
 
-  const formats = result?.formats || [];
-  const chosen = formats[qualIdx] || formats[0];
-
-  function resolveDownloadUrl(f) {
-    if (!f) return "";
-    if (f.download_url) return f.download_url.startsWith("/") ? `${API_BASE}${f.download_url}` : f.download_url;
-    return f.direct_url || "";
-  }
-
-  function resolvePlayUrl(f) {
-    if (!f) return "";
-    const u = f.direct_url || f.stream_url || f.download_url || "";
-    return u.startsWith("/") ? `${API_BASE}${u}` : u;
-  }
-
-  async function handleCopy(text) {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast("Stream URL copied!");
-    } catch {
-      showToast("Copy failed");
-    }
-  }
-
-  function handleSaveCurrent() {
-    if (!result || !chosen) return;
-    const u = resolvePlayUrl(chosen);
-    const dl = resolveDownloadUrl(chosen);
-    const item = {
-      title: result.title || "Saved Video",
-      site: result.site || "Media",
-      quality: chosen.label || chosen.ext || "HD",
-      pageUrl: urlInput,
-      directUrl: u,
-      downloadUrl: dl,
-      kind: u.includes(".m3u8") ? "hls" : "mp4",
-      savedAt: Date.now(),
+  function handleTxtFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const lines = String(reader.result || "")
+        .split(/\r?\n/)
+        .map((l) => extractUrl(l))
+        .filter(Boolean);
+      const unique = Array.from(new Set(lines));
+      setTxtUrls(unique);
+      showToast(`Loaded ${unique.length} link${unique.length === 1 ? "" : "s"} from .txt`);
     };
-    persistSaved([item, ...saved]);
-    showToast("Saved to playlist!");
+    reader.readAsText(file);
+    e.target.value = "";
   }
 
-  function handleSaveCustom() {
-    const u = customUrl.trim();
-    if (!u.startsWith("http")) {
-      showToast("Paste a valid http/https URL");
+  function saveCurrentResult() {
+    if (!result) return;
+    const q = (result.qualities || [])[qualIdx] || {};
+    const entry = {
+      id: Date.now(),
+      title: result.title || "Saved Media",
+      url: absUrl(q.stream_url || q.direct_url || urlInput),
+      downloadUrl: absUrl(q.download_url || q.direct_url || q.stream_url || ""),
+      site: result.site || "",
+    };
+    persistSaved([entry, ...saved.slice(0, 49)]);
+    showToast("Saved to your list!");
+  }
+
+  function addCustomSaved(e) {
+    e.preventDefault();
+    const u = extractUrl(customUrl);
+    if (!u) {
+      showToast("Enter a valid URL.");
       return;
     }
-    const item = {
-      title: customTitle.trim() || "Saved Stream",
-      site: "Custom",
-      quality: "Direct",
-      pageUrl: u,
-      directUrl: u,
-      downloadUrl: u,
-      kind: u.includes(".m3u8") ? "hls" : "mp4",
-      savedAt: Date.now(),
-    };
-    persistSaved([item, ...saved]);
+    persistSaved([
+      {
+        id: Date.now(),
+        title: customTitle.trim() || "Custom Stream",
+        url: u,
+        downloadUrl: u,
+        site: "Custom",
+      },
+      ...saved,
+    ]);
     setCustomTitle("");
     setCustomUrl("");
-    showToast("Stream URL saved!");
+    showToast("Stream saved!");
   }
 
-  async function handleRefreshSaved(idx) {
-    const it = saved[idx];
-    if (!it?.pageUrl) return;
-    showToast("Refreshing link...");
-    try {
-      const data = await apiFetch("POST", "/dl/inspect", { url: it.pageUrl });
-      const f = (data.formats || [])[0];
-      if (!f) throw new Error("No stream found");
-      const next = [...saved];
-      next[idx] = {
-        ...it,
-        directUrl: resolvePlayUrl(f),
-        downloadUrl: resolveDownloadUrl(f),
-      };
-      persistSaved(next);
-      showToast("Stream URL refreshed!");
-    } catch (e) {
-      showToast(e.message || "Refresh failed");
-    }
-  }
+  const qualities = result?.qualities || [];
+  const activeQ = qualities[qualIdx] || qualities[0] || null;
+  const playUrl = activeQ ? absUrl(activeQ.stream_url || activeQ.direct_url) : "";
+  const dlUrl = activeQ ? absUrl(activeQ.download_url || activeQ.direct_url || activeQ.stream_url) : "";
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div className="page-head-left">
           <h1>Downloader</h1>
-          <div className="sub">YouTube, TikTok, RedNote, Douyin, TeraBox, Telegram & 1000+ sites</div>
+          <div className="sub" style={{ marginTop: 3 }}>
+            YouTube, TikTok, RedNote, Douyin, TeraBox, Telegram, Drive &amp; 1000+ sites
+          </div>
         </div>
       </div>
 
-      <div className="seg-bar">
+      {/* Modern 2-Tab Segmented Switcher */}
+      <div className="seg-tabs" style={{ gridTemplateColumns: "1fr 1fr", maxWidth: 360 }}>
         <button
-          className={`seg-btn ${subTab === "download" ? "active" : ""}`}
+          type="button"
+          className={`seg-tab ${subTab === "download" ? "active" : ""}`}
           onClick={() => setSubTab("download")}
         >
           Download
         </button>
         <button
-          className={`seg-btn ${subTab === "saved" ? "active" : ""}`}
+          type="button"
+          className={`seg-tab ${subTab === "saved" ? "active" : ""}`}
           onClick={() => setSubTab("saved")}
         >
           Saved ({saved.length})
@@ -158,205 +160,283 @@ export default function DownloaderPage({ showToast, onPlayPreview }) {
       </div>
 
       {subTab === "download" ? (
-        <div className="col">
+        <div className="stack" style={{ gap: 16 }}>
           <div className="card col">
-            <input
-              className="input"
-              placeholder="Paste any video link or share text..."
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-            />
-            <div className="row">
-              <button className="btn" disabled={busy} onClick={() => checkUrl(urlInput)}>
-                {busy ? "Checking Link..." : "Check Link"}
-              </button>
-              <label className="btn outline" style={{ cursor: "pointer" }}>
-                Load .txt
-                <input
-                  type="file"
-                  accept=".txt,text/plain"
-                  style={{ display: "none" }}
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    const text = await f.text();
-                    const urls = [...new Set(text.match(/https?:\/\/[^\s<>"')\]}]+/gi) || [])];
-                    setTxtUrls(urls);
-                    showToast(`Loaded ${urls.length} URLs from .txt`);
-                  }}
-                />
-              </label>
-              {urlInput && (
-                <button
-                  className="btn soft"
-                  onClick={() => {
-                    setUrlInput("");
-                    setResult(null);
-                    setError("");
-                  }}
-                >
-                  Clear
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                inspectLink();
+              }}
+            >
+              <input
+                className="input"
+                type="text"
+                placeholder="Paste any video link or share text..."
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+              />
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                <button className="btn sm" type="submit" disabled={busy}>
+                  <Search size={15} /> {busy ? "Extracting..." : "Check Link"}
                 </button>
-              )}
-            </div>
-            {error && <div style={{ color: "var(--danger)", fontSize: 13, fontWeight: 600 }}>{error}</div>}
+
+                <label className="btn sm soft" style={{ cursor: "pointer" }}>
+                  <Upload size={15} /> Load .txt
+                  <input
+                    type="file"
+                    accept=".txt,text/plain"
+                    style={{ display: "none" }}
+                    onChange={handleTxtFile}
+                  />
+                </label>
+
+                {(urlInput || result || error) && (
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => {
+                      setUrlInput("");
+                      setResult(null);
+                      setError("");
+                    }}
+                  >
+                    <X size={15} /> Clear
+                  </button>
+                )}
+              </div>
+            </form>
+
+            {error && <div className="error-box">{error}</div>}
           </div>
 
-          {txtUrls.length > 0 && (
-            <div className="card col">
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <strong>Batch .txt Links ({txtUrls.length})</strong>
-                <button className="btn sm soft" onClick={() => setTxtUrls([])}>
-                  Close
-                </button>
-              </div>
-              {txtUrls.map((u, idx) => (
-                <div
-                  key={idx}
-                  className="row"
-                  style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border)" }}
-                >
-                  <span style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
-                    {u}
-                  </span>
-                  <button className="btn sm outline" onClick={() => checkUrl(u)}>
-                    Check
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {result && chosen && (
-            <div className="card col">
-              <div className="row" style={{ alignItems: "flex-start" }}>
+          {/* Result Card */}
+          {result && (
+            <div className="card col page-enter">
+              <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
                 {result.thumbnail && (
                   <img
                     src={result.thumbnail}
-                    alt=""
-                    style={{ width: 120, height: 74, objectFit: "cover", borderRadius: 12 }}
+                    alt={result.title || ""}
+                    style={{
+                      width: 112,
+                      height: 68,
+                      objectFit: "cover",
+                      borderRadius: 12,
+                      border: "1px solid var(--border)",
+                      flexShrink: 0,
+                    }}
                   />
                 )}
                 <div style={{ flex: 1, minWidth: 180 }}>
-                  <div style={{ fontWeight: 800, fontSize: 15 }}>{result.title || "Video"}</div>
-                  <div className="sub">
-                    {result.site || "Media"} {result.duration ? `• ${fmtDur(result.duration)}` : ""}
+                  <div className="card-title">{result.title || "Media Ready"}</div>
+                  <div className="card-meta">
+                    {result.site && <span className="meta-pill">{result.site}</span>}
+                    {result.duration > 0 && (
+                      <span className="meta-pill">{fmtDur(result.duration)}</span>
+                    )}
+                    {result.media_type && (
+                      <span className="badge teal" style={{ padding: "2px 8px", fontSize: 10 }}>
+                        {result.media_type}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
 
-              <div className="row">
-                {formats.map((f, i) => (
-                  <button
-                    key={i}
-                    className={`btn sm ${i === qualIdx ? "" : "soft"}`}
-                    onClick={() => setQualIdx(i)}
-                  >
-                    {f.label || f.ext || "Auto"}
-                    {f.size ? ` (${f.size})` : ""}
-                  </button>
-                ))}
-              </div>
+              {qualities.length > 0 && (
+                <>
+                  <div className="sep" />
+                  <div className="field">
+                    <label>Select Quality ({qualities.length})</label>
+                    <div className="channel-row">
+                      {qualities.map((q, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className={`chip ${qualIdx === idx ? "active" : ""}`}
+                          onClick={() => setQualIdx(idx)}
+                        >
+                          {q.label || q.ext?.toUpperCase() || `Option ${idx + 1}`}
+                          {q.size ? ` • ${q.size}` : ""}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-              <div className="row">
-                <button
-                  className="btn"
-                  onClick={() =>
-                    onPlayPreview({
-                      title: result.title || "Video Preview",
-                      url: resolvePlayUrl(chosen),
-                      kind: resolvePlayUrl(chosen).includes(".m3u8") ? "hls" : "mp4",
-                    })
-                  }
-                >
-                  <Play size={14} /> Play
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                    {playUrl && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() =>
+                          onPlayPreview({
+                            title: result.title || "Video Preview",
+                            url: playUrl,
+                            kind: playUrl.includes(".m3u8") || playUrl.includes("/dl/hls/") ? "hls" : "video",
+                          })
+                        }
+                      >
+                        <Play size={15} /> Play Preview
+                      </button>
+                    )}
+
+                    {dlUrl && (
+                      <a
+                        className="btn sm soft"
+                        href={dlUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download size={15} /> Download
+                      </a>
+                    )}
+
+                    {dlUrl && (
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(dlUrl);
+                          showToast("Direct link copied!");
+                        }}
+                      >
+                        <Copy size={14} /> Copy Link
+                      </button>
+                    )}
+
+                    <button type="button" className="btn sm ghost" onClick={saveCurrentResult}>
+                      <Bookmark size={14} /> Save
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Batch .txt URLs */}
+          {txtUrls.length > 0 && (
+            <div className="card col">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className="section-label">Loaded from .txt ({txtUrls.length})</span>
+                <button className="btn xs ghost" onClick={() => setTxtUrls([])}>
+                  Clear List
                 </button>
-                <a
-                  className="btn outline"
-                  href={resolveDownloadUrl(chosen)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                >
-                  <Download size={14} /> Download
-                </a>
-                <button className="btn soft" onClick={() => handleCopy(resolvePlayUrl(chosen))}>
-                  <Copy size={14} /> Copy URL
-                </button>
-                <button className="btn soft" onClick={handleSaveCurrent}>
-                  <Plus size={14} /> Save Stream
-                </button>
+              </div>
+              <div className="stack" style={{ gap: 8 }}>
+                {txtUrls.map((u, idx) => (
+                  <div
+                    key={idx}
+                    className="card-row"
+                    style={{
+                      padding: "8px 10px",
+                      borderRadius: 12,
+                      background: "var(--bg-elev)",
+                      border: "1px solid var(--border)",
+                    }}
+                  >
+                    <Link2 size={15} style={{ color: "var(--accent)", flexShrink: 0 }} />
+                    <div
+                      className="sub"
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {u}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn xs soft"
+                      onClick={() => inspectLink(u)}
+                    >
+                      Extract
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           )}
         </div>
       ) : (
-        <div className="col">
-          <div className="card col">
-            <div style={{ fontWeight: 700, fontSize: 14 }}>+ Save Custom Stream URL</div>
+        <div className="stack" style={{ gap: 16 }}>
+          <form className="card col" onSubmit={addCustomSaved}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Add Custom Stream URL</div>
             <input
               className="input"
+              type="text"
               placeholder="Title (optional)"
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
             />
             <input
               className="input"
-              placeholder="Paste direct stream or video page URL..."
+              type="text"
+              placeholder="https://... (.mp4, .m3u8, or direct link)"
               value={customUrl}
               onChange={(e) => setCustomUrl(e.target.value)}
             />
-            <button className="btn sm" onClick={handleSaveCustom} style={{ alignSelf: "flex-start" }}>
-              Save to Playlist
+            <button className="btn sm" type="submit" style={{ alignSelf: "flex-start" }}>
+              <Plus size={15} /> Save Stream
             </button>
-          </div>
+          </form>
 
           {saved.length === 0 ? (
-            <div className="card sub">No saved stream URLs yet.</div>
+            <div className="card empty-state">
+              <Bookmark size={28} style={{ opacity: 0.45 }} />
+              <div>No saved streams yet.</div>
+            </div>
           ) : (
-            saved.map((it, idx) => (
-              <div key={idx} className="card col">
-                <div style={{ fontWeight: 700, fontSize: 14 }}>{it.title}</div>
-                <div className="sub">
-                  {it.site || "Stream"} • {it.quality || "HD"}
+            <div className="grid-cards">
+              {saved.map((item) => (
+                <div key={item.id} className="card col">
+                  <div className="card-title">{item.title}</div>
+                  <div
+                    className="sub"
+                    style={{
+                      fontSize: 12,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {item.url}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <button
+                      className="btn xs"
+                      onClick={() =>
+                        onPlayPreview({
+                          title: item.title,
+                          url: item.url,
+                          kind: item.url.includes(".m3u8") ? "hls" : "video",
+                        })
+                      }
+                    >
+                      <Play size={13} /> Play
+                    </button>
+                    <a
+                      className="btn xs soft"
+                      href={item.downloadUrl || item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download size={13} /> Download
+                    </a>
+                    <button
+                      className="btn xs ghost"
+                      onClick={() => persistSaved(saved.filter((x) => x.id !== item.id))}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
-                <div className="row">
-                  <button
-                    className="btn sm"
-                    onClick={() =>
-                      onPlayPreview({
-                        title: it.title,
-                        url: it.directUrl || it.pageUrl,
-                        kind: it.kind || "mp4",
-                      })
-                    }
-                  >
-                    <Play size={13} /> Play
-                  </button>
-                  <a
-                    className="btn sm outline"
-                    href={it.downloadUrl || it.directUrl || it.pageUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download
-                  >
-                    <Download size={13} /> Download
-                  </a>
-                  <button className="btn sm soft" onClick={() => handleCopy(it.directUrl || it.pageUrl)}>
-                    <Copy size={13} /> Copy
-                  </button>
-                  <button className="btn sm outline" onClick={() => handleRefreshSaved(idx)}>
-                    <RefreshCw size={13} /> Refresh
-                  </button>
-                  <button
-                    className="btn sm danger"
-                    onClick={() => persistSaved(saved.filter((_, i) => i !== idx))}
-                  >
-                    <Trash2 size={13} /> Remove
-                  </button>
-                </div>
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       )}
