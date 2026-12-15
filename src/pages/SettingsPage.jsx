@@ -1,13 +1,13 @@
 import React from "react";
-import { Download, LogOut } from "lucide-react";
+import { Download, LogOut, Moon, Sun, ShieldCheck } from "lucide-react";
 
 const ACCENTS = [
-  { key: "crimson", label: "Crimson" },
-  { key: "ocean", label: "Ocean" },
-  { key: "emerald", label: "Emerald" },
-  { key: "violet", label: "Violet" },
-  { key: "amber", label: "Amber" },
-  { key: "rose", label: "Rose" },
+  { key: "crimson", label: "Crimson", hex: "#ff4d6d" },
+  { key: "ocean", label: "Ocean", hex: "#38bdf8" },
+  { key: "emerald", label: "Emerald", hex: "#10b981" },
+  { key: "violet", label: "Violet", hex: "#a855f7" },
+  { key: "amber", label: "Amber", hex: "#f59e0b" },
+  { key: "rose", label: "Rose", hex: "#f43f5e" },
 ];
 
 export default function SettingsPage({
@@ -19,69 +19,73 @@ export default function SettingsPage({
   onOpenApkPopup,
   onLogout,
 }) {
+  const displayName =
+    user?.name && user.name.toLowerCase() !== "my device" ? user.name : "Student";
+
   return (
-    <div>
-      <div className="page-head">
-        <h1>Settings</h1>
-      </div>
-
-      <div className="section-title">Your Account</div>
-      <div className="card col">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 16 }}>{user?.name || "Student"}</div>
-            <div className="sub">{user?.email || user?.phone || ""}</div>
-          </div>
-          <span className={`badge ${user?.is_premium ? "teal" : ""}`}>
-            {user?.is_premium ? "PREMIUM" : "FREE"}
-          </span>
-        </div>
-        <div className="sep" />
-        <div className="row">
-          <button
-            className="btn sm"
-            onClick={() =>
-              onOpenApkPopup({
-                title: "Itachi Universe Official Android App",
-                lectureId: null,
-                hasPdf: false,
-              })
-            }
-          >
-            <Download size={14} /> Download Android App (APK)
-          </button>
-          <button className="btn sm danger" onClick={onLogout}>
-            <LogOut size={14} /> Log Out
-          </button>
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="page-head" style={{ marginBottom: 4 }}>
+        <div className="page-head-left">
+          <h1>Settings</h1>
         </div>
       </div>
 
-      <div className="section-title">Appearance</div>
-      <div className="card col">
-        <div className="toggle-row">
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Dark Mode</div>
-            <div className="sub">Switch between dark and light glass theme</div>
+      <div className="grid-2">
+        {/* Account Card */}
+        <div className="card col">
+          <div className="card-row">
+            <span className="avatar-circle" style={{ width: 46, height: 46, fontSize: 18 }}>
+              {displayName.charAt(0).toUpperCase()}
+            </span>
+            <div className="card-body">
+              <div style={{ fontWeight: 800, fontSize: 16 }}>{displayName}</div>
+              <div className="sub">{user?.email || user?.phone || "Web Account"}</div>
+            </div>
+            <span className={`badge ${user?.is_premium ? "teal" : ""}`}>
+              <ShieldCheck size={12} /> {user?.is_premium ? "PRO" : "FREE"}
+            </span>
           </div>
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={theme === "dark"}
-              onChange={(e) => onToggleTheme(e.target.checked ? "dark" : "light")}
-            />
-            <span className="slider" />
-          </label>
+
+          <div className="sep" />
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <button
+              className="btn sm"
+              onClick={() => onOpenApkPopup({ title: "Itachi Universe Android App" })}
+            >
+              <Download size={15} /> Download Android App
+            </button>
+            <button className="btn sm soft" onClick={onLogout}>
+              <LogOut size={15} /> Sign Out
+            </button>
+          </div>
         </div>
-        <div className="sep" />
-        <div style={{ fontWeight: 700, fontSize: 13.5 }}>Accent Color</div>
-        <div className="row">
+
+        {/* Theme Mode Card */}
+        <div className="card col">
+          <div style={{ fontWeight: 800, fontSize: 15.5 }}>Appearance</div>
+          <div className="sub">Switch between Dark Glass and Light Mode anytime.</div>
+          <div style={{ marginTop: 4 }}>
+            <button className="btn sm soft" onClick={onToggleTheme}>
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+              {theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Accent Palette */}
+      <div className="card col">
+        <div style={{ fontWeight: 800, fontSize: 15.5 }}>Accent Theme</div>
+        <div className="swatch-grid">
           {ACCENTS.map((a) => (
             <button
               key={a.key}
-              className={`btn sm ${accent === a.key ? "" : "soft"}`}
+              className={`swatch-btn ${accent === a.key ? "active" : ""}`}
               onClick={() => onChangeAccent(a.key)}
             >
-              {a.label}
+              <span className="swatch-dot" style={{ background: a.hex }} />
+              <span>{a.label}</span>
             </button>
           ))}
         </div>

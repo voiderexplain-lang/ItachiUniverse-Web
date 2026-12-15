@@ -23,59 +23,101 @@ export async function apiFetch(method, path, body = null, token = "") {
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    data = { detail: text };
+    data = { raw: text };
   }
   if (!res.ok) {
-    throw new Error(data.detail || data.message || `Request failed (${res.status})`);
+    const msg = data.detail || data.message || data.error || `Request failed (${res.status})`;
+    const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
 
-let cachedApk = null;
+let _apkCache = null;
+
 export async function getLatestApk() {
-  if (cachedApk) return cachedApk;
+  if (_apkCache) return _apkCache;
   try {
-    const r = await fetch(GH_RELEASES_API, {
+    const res = await fetch(GH_RELEASES_API, {
       headers: { Accept: "application/vnd.github+json" },
     });
-    if (!r.ok) return null;
-    const list = await r.json();
-    if (!Array.isArray(list)) return null;
-    const pick = (arr) => {
-      for (const rel of arr) {
-        const asset = (rel.assets || []).find((a) =>
-          String(a.name || "").toLowerCase().endsWith(".apk")
+    if (!res.ok) throw new Error("GitHub API failed");
+    const releases = await res.json();
+    if (Array.isArray(releases)) {
+      for (const rel of releases) {
+        if (rel.draft) continue;
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const apk = assets.find(
+          (a) => a && typeof a.name === "string" && a.name.toLowerCase().endsWith(".apk")
         );
-        if (asset && asset.browser_download_url) {
-          return {
-            url: asset.browser_download_url,
-            tag: rel.tag_name || "Latest",
-            name: asset.name || "itachi-universe.apk",
-            sizeMb: asset.size ? (asset.size / (1024 * 1024)).toFixed(1) : "",
+        if (apk && apk.browser_download_url) {
+          _apkCache = {
+            url: apk.browser_download_url,
+            name: apk.name,
+            version: rel.tag_name || rel.name || "Latest",
+            sizeMb: apk.size ? (apk.size / (1024 * 1024)).toFixed(1) : "",
+            notes: rel.body || "",
           };
+          return _apkCache;
         }
       }
-      return null;
-    };
-    cachedApk = pick(list.filter((x) => !x.prerelease)) || pick(list);
-    return cachedApk;
+    }
   } catch {
-    return null;
+    // Fallback to releases page
   }
+  return {
+    url: GH_RELEASES_FALLBACK,
+    name: "ItachiUniverse-Latest.apk",
+    version: "Latest Release",
+    sizeMb: "",
+    notes: "",
+  };
+}
+
+export function itemName(item, fallback = "Untitled") {
+  if (!item) return fallback;
+  return (item.name || item.title || "").trim() || fallback;
+}
+
+export function thumbUrl(kind, item) {
+  if (!item || !item.id || !item.thumb_v) return "";
+  return `${API_BASE}/thumb/${kind}/${item.id}?v=${encodeURIComponent(item.thumb_v)}`;
+}
+
+export function countSubjectLectures(subject) {
+  if (!subject) return 0;
+  let total = (subject.lectures || []).length;
+  for (const u of subject.units || []) {
+    total += (u.lectures || []).length;
+  }
+  return total;
+}
+
+export function countBatchLectures(batch) {
+  if (!batch) return 0;
+  let total = (batch.lectures || []).length;
+  for (const s of batch.subjects || []) {
+    total += countSubjectLectures(s);
+  }
+  return total;
+}
+
+export function plural(n, singular, pluralWord) {
+  return `${n} ${n === 1 ? singular : pluralWord || singular + "s"}`;
 }
 
 export function fmtDur(sec) {
-  const n = Math.max(0, Math.floor(Number(sec) || 0));
-  if (!n) return "";
-  const h = Math.floor(n / 3600);
-  const m = Math.floor((n % 3600) / 60);
-  const s = n % 60;
-  return h > 0
-    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-    : `${m}:${String(s).padStart(2, "0")}`;
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  if (!s) return "";
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  return `${m}:${String(r).padStart(2, "0")}`;
 }
 
 export function extractUrl(text) {
-  const m = String(text || "").match(/https?:\/\/[^\s<>"')\]}]+/i);
-  return m ? m[0].replace(/[.,;:!?]+$/, "") : "";
+  const m = String(text || "").match(/https?:\/\/[^\s"'<>]+/i);
+  return m ? m[0] : "";
 }

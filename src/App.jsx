@@ -181,7 +181,7 @@ export default function App() {
             !user ? (
               <Navigate to="/login" replace />
             ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader}>
+              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
                 <HomePage
                   mode="home"
                   user={user}
@@ -206,7 +206,7 @@ export default function App() {
             !user ? (
               <Navigate to="/login" replace />
             ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader}>
+              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
                 <HomePage
                   mode="library"
                   user={user}
@@ -231,7 +231,7 @@ export default function App() {
             !user ? (
               <Navigate to="/login" replace />
             ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader}>
+              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
                 <DownloaderPage showToast={showToast} onPlayPreview={setVideoPreview} />
               </AppShell>
             )
@@ -244,7 +244,7 @@ export default function App() {
             !user ? (
               <Navigate to="/login" replace />
             ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader}>
+              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
                 <SettingsPage
                   user={user}
                   theme={theme}
@@ -265,7 +265,7 @@ export default function App() {
             !user ? (
               <Navigate to="/login" replace />
             ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader}>
+              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
                 <AboutPage about={about} onOpenApkPopup={setApkPopup} />
               </AppShell>
             )

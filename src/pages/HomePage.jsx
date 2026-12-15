@@ -1,7 +1,24 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, ChevronRight, Play, FileText, Download, RefreshCw } from "lucide-react";
-import { fmtDur } from "../api.js";
+import {
+  Search,
+  ChevronRight,
+  Play,
+  FileText,
+  Download,
+  RefreshCw,
+  Megaphone,
+  ExternalLink,
+  BookOpen,
+  X,
+} from "lucide-react";
+import {
+  countBatchLectures,
+  fmtDur,
+  itemName,
+  plural,
+} from "../api.js";
+import ThumbBadge from "../components/ThumbBadge.jsx";
 
 export default function HomePage({
   mode = "home",
@@ -24,142 +41,228 @@ export default function HomePage({
     if (!q) return [];
     const hits = [];
     for (const b of batches) {
-      for (const l of b.lectures || []) if (l.title.toLowerCase().includes(q)) hits.push(l);
+      const bName = itemName(b, "Batch");
+      for (const l of b.lectures || []) {
+        if (itemName(l).toLowerCase().includes(q)) {
+          hits.push({ lecture: l, path: bName });
+        }
+      }
       for (const s of b.subjects || []) {
-        for (const l of s.lectures || []) if (l.title.toLowerCase().includes(q)) hits.push(l);
+        const sName = itemName(s, "Subject");
+        for (const l of s.lectures || []) {
+          if (itemName(l).toLowerCase().includes(q)) {
+            hits.push({ lecture: l, path: `${bName} › ${sName}` });
+          }
+        }
         for (const u of s.units || []) {
-          for (const l of u.lectures || []) if (l.title.toLowerCase().includes(q)) hits.push(l);
+          const uName = itemName(u, "Unit");
+          for (const l of u.lectures || []) {
+            if (itemName(l).toLowerCase().includes(q)) {
+              hits.push({ lecture: l, path: `${bName} › ${sName} › ${uName}` });
+            }
+          }
         }
       }
     }
-    return hits;
-  }, [batches, query]);
+    return hits.slice(0, 40);
+  }, [query, batches]);
+
+  const greetingName =
+    user?.name && user.name.toLowerCase() !== "my device" ? user.name : "Student";
+
+  const totalSubjects = useMemo(
+    () => batches.reduce((acc, b) => acc + (b.subjects || []).length, 0),
+    [batches]
+  );
+  const totalLectures = useMemo(
+    () => batches.reduce((acc, b) => acc + countBatchLectures(b), 0),
+    [batches]
+  );
 
   return (
     <div>
+      {/* Clean Responsive Header */}
       <div className="page-head">
-        <div>
-          {mode === "home" && (
-            <div className="sub">Welcome back, {user?.name || "Student"}</div>
-          )}
+        <div className="page-head-left">
+          {mode === "home" && <div className="greeting">Welcome back, {greetingName}</div>}
           <h1>{mode === "library" ? "Batches & Library" : appName || "Itachi Universe"}</h1>
         </div>
-        <div className="row">
-          <button
-            className="btn sm soft"
-            onClick={() => onOpenApkPopup({ title: "Itachi Universe Official Android App", lectureId: null, hasPdf: false })}
-          >
-            <Download size={14} /> Get App
-          </button>
+        <div className="page-head-actions">
           <span className={`badge ${user?.is_premium ? "teal" : ""}`}>
-            {user?.is_premium ? "PREMIUM" : "MEMBER"}
+            {user?.is_premium ? "PREMIUM" : "FREE"}
           </span>
+          <button
+            className="btn xs soft"
+            onClick={() => onOpenApkPopup({ title: "Itachi Universe Android App" })}
+          >
+            <Download size={13} /> Get App
+          </button>
         </div>
       </div>
 
-      {mode === "home" && (
-        <div className="search-wrap">
-          <Search size={18} className="search-ic" />
-          <input
-            className="input"
-            placeholder="Search lectures across all batches..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      )}
-
+      {/* Announcement Banner */}
       {mode === "home" && announce?.text && (
-        <div
-          className="card"
-          style={{
-            background: "var(--primary-soft)",
-            borderColor: "var(--primary)",
-            marginBottom: 14,
-          }}
-        >
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{announce.text}</div>
+        <div className="announce-banner">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <Megaphone size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
+            <span style={{ fontWeight: 600, wordBreak: "break-word" }}>{announce.text}</span>
+          </div>
           {announce.link && (
             <a
+              className="btn xs"
               href={announce.link}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ fontSize: 12.5, fontWeight: 700, display: "inline-block", marginTop: 6 }}
             >
-              Open Link →
+              Open <ExternalLink size={12} />
             </a>
           )}
         </div>
       )}
 
-      {loadingCatalog && !batches.length ? (
-        <div className="card">Loading batches...</div>
-      ) : catalogError && !batches.length ? (
-        <div className="card col">
-          <div className="sub">{catalogError}</div>
-          <button className="btn sm" onClick={onReloadCatalog} style={{ alignSelf: "flex-start" }}>
-            <RefreshCw size={14} /> Try Again
-          </button>
+      {/* Search Bar (Home) */}
+      {mode === "home" && (
+        <div className="search-bar">
+          <Search size={18} style={{ color: "var(--text-3)", flexShrink: 0 }} />
+          <input
+            type="text"
+            placeholder="Search lectures across all batches..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              className="icon-btn"
+              style={{ width: 28, height: 28, borderRadius: 999 }}
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
-      ) : query.trim() ? (
+      )}
+
+      {/* Search Results */}
+      {query.trim() ? (
         <div>
-          <div className="section-title">Search Results ({searchHits.length})</div>
+          <div className="section-bar">
+            <span className="section-label">Search Results ({searchHits.length})</span>
+          </div>
           {searchHits.length === 0 ? (
-            <div className="card sub">No matching lectures found.</div>
+            <div className="card empty-state">
+              <Search size={28} style={{ opacity: 0.45 }} />
+              <div>No lectures matched “{query}”.</div>
+            </div>
           ) : (
-            searchHits.map((l) => (
-              <div key={l.id} className="lec-card">
-                <div className="lec-thumb" onClick={() => onPlayLecture(l)}>
-                  {l.thumbnail ? <img src={l.thumbnail} alt="" /> : <Play size={22} />}
-                  {l.duration ? <span className="dur-pill">{fmtDur(l.duration)}</span> : null}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{l.title}</div>
-                  <div className="row">
-                    {l.has_video && (
-                      <button className="btn sm" onClick={() => onPlayLecture(l)}>
-                        <Play size={13} /> Play
+            <div className="grid-cards">
+              {searchHits.map(({ lecture, path }) => (
+                <div key={lecture.id} className="card lecture-card">
+                  <div className="lecture-top">
+                    <ThumbBadge
+                      kind="lecture"
+                      item={lecture}
+                      label={itemName(lecture, "L")}
+                      size="sm"
+                      icon={<Play size={16} />}
+                    />
+                    <div className="card-body">
+                      <div className="card-title">{itemName(lecture, "Lecture")}</div>
+                      <div className="card-meta">
+                        <span>{path}</span>
+                        {lecture.duration > 0 && (
+                          <span className="meta-pill">{fmtDur(lecture.duration)}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="lecture-actions">
+                    {lecture.has_video !== false && (
+                      <button className="btn sm" onClick={() => onPlayLecture(lecture)}>
+                        <Play size={14} /> Play Video
                       </button>
                     )}
-                    {l.has_pdf && (
-                      <button className="btn sm outline" onClick={() => onOpenPdf(l.id, l.title)}>
-                        <FileText size={13} /> Open PDF
+                    {lecture.has_pdf && (
+                      <button className="btn sm soft" onClick={() => onOpenPdf(lecture)}>
+                        <FileText size={14} /> PDF Notes
                       </button>
                     )}
-                    {l.free && <span className="badge teal">FREE</span>}
                   </div>
                 </div>
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       ) : (
         <div>
-          <div className="section-title">Batches ({batches.length})</div>
-          <div className="grid">
-            {batches.map((b) => (
-              <button
-                key={b.id}
-                className="folder-card"
-                onClick={() => nav(`/batch/${b.id}`)}
-              >
-                <div className="folder-thumb">
-                  {b.thumbnail ? (
-                    <img src={b.thumbnail} alt="" />
-                  ) : (
-                    (b.title || "B").slice(0, 2).toUpperCase()
-                  )}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 800, fontSize: 15 }}>{b.title}</div>
-                  <div className="sub">
-                    {(b.subjects || []).length} subjects • {(b.lectures || []).length} lectures
-                  </div>
-                </div>
-                <ChevronRight size={20} style={{ color: "var(--muted)", flexShrink: 0 }} />
-              </button>
-            ))}
+          {/* Section Header + Quick Stats */}
+          <div className="section-bar">
+            <span className="section-label">
+              Batches ({batches.length})
+              {batches.length > 0 && (
+                <span style={{ color: "var(--text-3)", fontWeight: 600, marginLeft: 8 }}>
+                  • {plural(totalSubjects, "subject")} • {plural(totalLectures, "lecture")}
+                </span>
+              )}
+            </span>
+            <button
+              className="btn xs ghost"
+              onClick={onReloadCatalog}
+              disabled={loadingCatalog}
+              title="Refresh batches"
+            >
+              <RefreshCw size={12} /> Refresh
+            </button>
           </div>
+
+          {catalogError && (
+            <div className="error-box" style={{ marginBottom: 14 }}>
+              {catalogError}
+            </div>
+          )}
+
+          {loadingCatalog && batches.length === 0 ? (
+            <div className="grid-cards">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="skeleton" />
+              ))}
+            </div>
+          ) : batches.length === 0 ? (
+            <div className="card empty-state">
+              <BookOpen size={30} style={{ opacity: 0.45 }} />
+              <div>No batches available yet.</div>
+              <button className="btn sm soft" onClick={onReloadCatalog}>
+                <RefreshCw size={14} /> Try Again
+              </button>
+            </div>
+          ) : (
+            <div className="grid-cards">
+              {batches.map((b) => {
+                const title = itemName(b, `Batch #${b.id}`);
+                const subjCount = (b.subjects || []).length;
+                const lecCount = countBatchLectures(b);
+                return (
+                  <div
+                    key={b.id}
+                    className="card interactive"
+                    onClick={() => nav(`/batch/${b.id}`)}
+                  >
+                    <div className="card-row">
+                      <ThumbBadge kind="batch" item={b} label={title} size="md" />
+                      <div className="card-body">
+                        <div className="card-title">{title}</div>
+                        <div className="card-meta">
+                          <span className="meta-pill">{plural(subjCount, "subject")}</span>
+                          <span className="meta-pill">{plural(lecCount, "lecture")}</span>
+                        </div>
+                      </div>
+                      <ChevronRight size={19} style={{ color: "var(--text-3)", flexShrink: 0 }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
