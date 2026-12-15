@@ -50,6 +50,7 @@ if (typeof window !== "undefined") {
     }
   };
   window.ItachiHandleBack = () => {
+    if (state.downloadAppPopup) { state.downloadAppPopup = null; render(); return true; }
     if (state.pdfModal) { state.pdfModal = null; render(); return true; }
     if (state.player) { closePlayer(); return true; }
     if (state.showAuth && (state.demoSkipped || state.premium || state.adminToken)) { state.showAuth = false; render(); return true; }
@@ -89,8 +90,13 @@ const state = {
   // Player modal state
   player: null, // { title, protectedCourse, loading, error, streams, activeIdx, url, kind, audioUrl, encrypted }
   pdfModal: null, // { title, url }
-  demoSkipped: localStorage.getItem("itachi_demo_ok") === "1",
+  webUser: JSON.parse(localStorage.getItem("itachi_web_user") || "null"),
+  authMode: "login", // login | register
+  authBusy: false,
+  authError: "",
   showAuth: false,
+  downloadAppPopup: null, // { title, lectureId, hasPdf }
+  latestApk: null, // { url, tag, sizeMb, name }
   playerSpeed: 1,
   // Admin state
   adminSubTab: "control", // control | keys
@@ -258,49 +264,51 @@ async function adminLogin(pw) {
 }
 
 // ---- Protected Course Player (Encrypted Cloudflare Worker, NO DOWNLOAD) ----
-async function openCourseLecture(lec) {
-  if (!lec.free && !state.premium) {
-    toast("Premium key required for this lecture.");
-    state.tab = "settings";
-    render();
-    return;
+
+const GH_RELEASES_API = "https://api.github.com/repos/teznarayansharma744-design/ItachiUniverse-Android/releases?per_page=8";
+const GH_RELEASES_FALLBACK = "https://github.com/teznarayansharma744-design/ItachiUniverse-Android/releases";
+
+async function fetchLatestApk() {
+  if (state.latestApk && state.latestApk.url) return state.latestApk;
+  try {
+    const r = await fetch(GH_RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
+    if (!r.ok) return null;
+    const list = await r.json();
+    if (!Array.isArray(list)) return null;
+    // Prefer latest non-prerelease with .apk, otherwise newest release with .apk
+    const pick = (arr) => {
+      for (const rel of arr) {
+        const asset = (rel.assets || []).find((a) => String(a.name || "").toLowerCase().endsWith(".apk"));
+        if (asset && asset.browser_download_url) {
+          return {
+            url: asset.browser_download_url,
+            tag: rel.tag_name || "Latest",
+            name: asset.name || "itachi-universe.apk",
+            sizeMb: asset.size ? (asset.size / (1024 * 1024)).toFixed(1) : "",
+          };
+        }
+      }
+      return null;
+    };
+    const found = pick(list.filter((x) => !x.prerelease)) || pick(list);
+    if (found) {
+      state.latestApk = found;
+      render();
+    }
+    return found;
+  } catch {
+    return null;
   }
-  state.player = {
+}
+
+async function openCourseLecture(lec) {
+  state.downloadAppPopup = {
+    title: lec.title || "Lecture Video",
     lectureId: lec.id,
     hasPdf: !!lec.has_pdf,
-    title: lec.title,
-    protectedCourse: true,
-    loading: true,
-    error: "",
-    streams: [],
-    activeIdx: 0,
-    url: "",
-    kind: "mp4",
-    audioUrl: "",
-    encrypted: false,
   };
   render();
-  try {
-    const data = await api("GET", `/web/play/${lec.id}`);
-    let playUrl = data.url || "";
-    if (playUrl.startsWith("/")) playUrl = `${API_BASE}${playUrl}`;
-    state.player = {
-      ...state.player,
-      loading: false,
-      streams: data.streams || [],
-      activeIdx: Math.max(0, (data.streams || []).findIndex((s) => s.url === data.url)),
-      url: playUrl,
-      kind: data.kind || "mp4",
-      audioUrl: data.audio_url || "",
-      encrypted: !!data.encrypted,
-    };
-    render();
-    mountVideoElement();
-  } catch (e) {
-    state.player.loading = false;
-    state.player.error = e.message || "Could not start encrypted stream.";
-    render();
-  }
+  fetchLatestApk();
 }
 
 function openDownloaderPlayer(title, url, kind = "mp4", audioUrl = "", fallbackUrl = "") {
@@ -485,7 +493,7 @@ function renderLectureList(lectures) {
           <div style="min-width:0;flex:1">
             <div style="font-weight:700;font-size:14px">${esc(l.title)}</div>
             <div class="row" style="margin-top:8px">
-              ${l.has_video ? `<button class="btn sm" data-play-lec="${l.id}">${locked ? "🔒 Unlock" : "▶ " + esc(cfgText("play_btn", "Play"))}</button>` : ""}
+              ${l.has_video ? `<button class="btn sm" data-play-lec="${l.id}">▶ ${esc(cfgText("play_btn", "Play"))}</button>` : ""}
               ${l.has_pdf ? `<button class="btn sm outline" data-open-pdf="${l.id}">${esc(cfgText("open_pdf_btn", "Open PDF"))}</button>` : ""}
               ${!locked && l.has_video && cfgBool("enable_lecture_downloads", true) ? `<button class="btn sm soft" data-dl-lec="${l.id}">⬇ Download</button>` : ""}
               ${l.free ? `<span class="badge teal">FREE</span>` : ""}
@@ -548,7 +556,7 @@ function renderHome() {
         <div class="sub">${esc(cfgText("home_greeting", "Welcome back"))}</div>
         <h1>${esc(cfgText("app_name", "Itachi Universe"))}</h1>
       </div>
-      <button class="badge ${state.premium ? "teal" : ""}" id="open-auth-btn" style="cursor:pointer">${esc(state.premium ? cfgText("badge_premium", "PREMIUM") : "SIGN IN / DEMO")}</button>
+      <span class="badge ${state.webUser?.is_premium ? "teal" : ""}">${state.webUser?.is_premium ? "PREMIUM" : "MEMBER"}</span>
     </div>
 
     <div class="search-wrap">
@@ -676,30 +684,20 @@ function renderSettings() {
   return `
     <div class="page-head"><h1>${esc(cfgText("settings_title", "Settings"))}</h1></div>
 
-    <div class="section-title">Account & Single-Device Lock</div>
+    <div class="section-title">Your Account</div>
     <div class="card col">
       <div class="row" style="justify-content:space-between">
         <div>
-          <div style="font-weight:700">${NATIVE ? "Android Device ID" : "Device ID"}</div>
-          <div class="sub">${esc(state.deviceId)} (bound to 1 active session)</div>
+          <div style="font-weight:800;font-size:15px">${esc(state.webUser?.name || "Student")}</div>
+          <div class="sub">${esc(state.webUser?.email || state.webUser?.phone || "")}</div>
         </div>
-        <button class="btn sm soft" id="copy-did">Copy ID</button>
+        <span class="badge ${state.webUser?.is_premium ? "teal" : ""}">${state.webUser?.is_premium ? "PREMIUM" : "FREE"}</span>
       </div>
       <div class="sep"></div>
-      ${state.premium ? `
-        <div class="row" style="justify-content:space-between">
-          <span class="badge teal">PREMIUM ACTIVE</span>
-          <button class="btn sm danger" id="btn-logout">Log Out</button>
-        </div>` : `
-        <div class="row">
-          <input class="input" id="key-input" placeholder="XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:180px" />
-          <button class="btn" id="btn-activate">Activate Key</button>
-        </div>
-        <div class="row">
-          <input class="input" id="pw-input" type="password" placeholder="Or login with password" style="flex:1;min-width:180px" />
-          <button class="btn outline" id="btn-pw-login">Login</button>
-        </div>
-        <a href="${esc(cfgStr("admin_telegram_url", "https://t.me/Use_r_tg"))}" target="_blank" rel="noopener" class="sub" style="font-weight:700">Need a Premium Key? Message Admin on Telegram →</a>`}
+      <div class="row">
+        <button class="btn sm" id="settings-dl-apk">⬇ Download Android App (APK)</button>
+        <button class="btn sm danger" id="web-logout-btn">Log Out</button>
+      </div>
     </div>
 
     <div class="section-title">Appearance</div>
@@ -878,23 +876,76 @@ function getUpNextLectures(lecId) {
 }
 
 function renderAuthScreen() {
-  const canBack = state.demoSkipped || state.premium || state.adminToken;
+  const isReg = state.authMode === "register";
   return `
     <div class="auth-screen">
       <div class="auth-card col">
-        ${canBack ? `<div class="row" style="margin-bottom:4px"><button class="icon-btn" id="auth-back">${BACK_SVG}</button><span class="sub" style="margin:0">Back to App</span></div>` : ""}
-        <div class="card col" style="padding:24px 20px;text-align:center">
-          <div class="auth-logo">IU</div>
-          <h1 style="margin:0;font-size:24px;font-weight:800">${esc(cfgText("app_name", "Itachi Universe"))}</h1>
-          <div class="sub" style="margin-bottom:8px">Sign in with your Premium Key or Password</div>
-          <div class="sub" style="font-size:11px;opacity:0.75;margin-bottom:10px">Device ID: ${esc(state.deviceId)}</div>
-          <input class="input" id="auth-key-input" placeholder="Premium Key (XXXX-XXXX-XXXX-XXXX)" />
-          <button class="btn" id="auth-activate-btn" style="width:100%">Activate Premium Key</button>
-          <div class="sep"></div>
-          <input class="input" id="auth-pw-input" type="password" placeholder="Or login with password" />
-          <button class="btn soft" id="auth-pw-btn" style="width:100%">Password Login</button>
-          <div class="sep"></div>
-          <button class="btn outline" id="auth-demo-btn" style="width:100%">Continue in Demo Mode →</button>
+        <div class="card col" style="padding:26px 20px">
+          <div style="text-align:center">
+            <div class="auth-logo">IU</div>
+            <h1 style="margin:0;font-size:24px;font-weight:800">${esc(cfgText("app_name", "Itachi Universe"))}</h1>
+            <div class="sub" style="margin-bottom:16px">${isReg ? "Create your free account with Phone or Gmail" : "Sign in with your Phone number or Gmail"}</div>
+          </div>
+
+          <div class="seg-bar" style="margin-bottom:12px">
+            <button class="seg-btn ${!isReg ? "active" : ""}" data-auth-mode="login">Existing User Login</button>
+            <button class="seg-btn ${isReg ? "active" : ""}" data-auth-mode="register">Create Account</button>
+          </div>
+
+          ${isReg ? `<input class="input" id="auth-name-input" placeholder="Your Full Name" />` : ""}
+          <input class="input" id="auth-ident-input" placeholder="Phone Number or Gmail (e.g. 9876543210 / name@gmail.com)" />
+          <input class="input" id="auth-pw-input" type="password" placeholder="${isReg ? "Create Password (min 6 chars)" : "Password"}" />
+
+          ${state.authError ? `<div style="color:var(--danger);font-size:12.5px;font-weight:600;text-align:center">${esc(state.authError)}</div>` : ""}
+
+          <button class="btn" id="auth-submit-btn" style="width:100%" ${state.authBusy ? "disabled" : ""}>
+            ${state.authBusy ? "Please wait..." : (isReg ? "Create Account" : "Login")}
+          </button>
+
+          <div class="sub" style="text-align:center;font-size:11.5px;margin-top:6px">
+            ${isReg ? "Already have an account? Switch to Existing User Login above." : "No Device ID lock on website. Existing app users can login directly with their Phone/Gmail & Password."}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDownloadAppPopup() {
+  const p = state.downloadAppPopup;
+  if (!p) return "";
+  const apk = state.latestApk;
+  const dlUrl = apk?.url || GH_RELEASES_FALLBACK;
+  const metaText = apk ? `Latest Build ${apk.tag}${apk.sizeMb ? " • " + apk.sizeMb + " MB" : ""}` : "Fetching latest GitHub APK...";
+  return `
+    <div class="modal-backdrop" id="dl-app-backdrop">
+      <div class="player-modal" style="max-width:460px;padding:22px 20px">
+        <div class="col" style="gap:12px">
+          <div class="row" style="justify-content:space-between;align-items:flex-start">
+            <div style="flex:1">
+              <span class="badge" style="margin-bottom:8px;display:inline-block">ANDROID APP REQUIRED</span>
+              <h2 style="margin:4px 0 0;font-size:20px;font-weight:800;line-height:1.25">Download App to Play Video</h2>
+              <div class="sub">${esc(p.title)}</div>
+            </div>
+            <button class="icon-btn" id="close-dl-app" aria-label="Close">✕</button>
+          </div>
+
+          <div class="card col" style="background:var(--surface-2);padding:13px 14px;gap:8px;font-size:13px;line-height:1.45">
+            <div><strong>Why use the Itachi Universe App?</strong></div>
+            <div>• <strong>HD Protected Lectures:</strong> Course videos stream smoothly in full HD inside the official Android app.</div>
+            <div>• <strong>Offline Study & Controls:</strong> Download lectures for offline viewing, 0.75x–2x speed, and smooth fullscreen player.</div>
+            <div>• <strong>Easy Setup:</strong> Install the APK below and sign in with your account or Premium Key to unlock your full batches.</div>
+          </div>
+
+          <a class="btn" id="dl-apk-direct-btn" href="${esc(dlUrl)}" ${apk ? `download="${esc(apk.name)}"` : `target="_blank" rel="noopener"`} style="width:100%;padding:13px 18px;font-size:14px">
+            ⬇ Download Latest App (APK)
+          </a>
+          <div class="sub" style="text-align:center;font-size:11.5px;margin-top:-4px">${esc(metaText)}</div>
+
+          <div class="row" style="justify-content:center">
+            ${p.hasPdf && p.lectureId ? `<button class="btn sm outline" id="popup-open-pdf" data-open-pdf="${p.lectureId}">📄 Open PDF Notes Here</button>` : ""}
+            <button class="btn sm soft" id="close-dl-app-2">Maybe Later</button>
+          </div>
         </div>
       </div>
     </div>
@@ -918,6 +969,7 @@ function renderFolderScreen() {
       <div class="screen-body">
         ${renderBrowseArea()}
       </div>
+      ${renderDownloadAppPopup()}
     </div>
   `;
 }
@@ -1071,7 +1123,7 @@ function render() {
     bindEvents();
     return;
   }
-  if (state.showAuth || (!state.premium && !state.adminToken && !state.demoSkipped)) {
+  if (state.showAuth || !state.webUser) {
     root.innerHTML = renderAuthScreen();
     bindEvents();
     return;
@@ -1124,7 +1176,7 @@ function render() {
     <nav class="mobile-nav">
       ${navItems.map(([id, ic, lbl]) => `<button class="mnav-btn ${state.tab === id ? "active" : ""}" data-tab="${id}"><span class="mnav-pill">${ic}</span><span class="mnav-lbl">${esc(lbl)}</span></button>`).join("")}
     </nav>
-    ${renderPlayerModal()}${renderPdfModal()}
+    ${renderDownloadAppPopup()}
   `;
 
   bindEvents();
@@ -1397,48 +1449,71 @@ function bindEvents() {
   document.getElementById("folder-home")?.addEventListener("click", () => { state.navPath = []; state.tab = "home"; render(); });
   document.getElementById("open-auth-btn")?.addEventListener("click", () => { if (!state.premium) { state.showAuth = true; render(); } });
   document.getElementById("auth-back")?.addEventListener("click", () => { state.showAuth = false; render(); });
-  document.getElementById("auth-demo-btn")?.addEventListener("click", () => {
-    state.demoSkipped = true;
-    state.showAuth = false;
-    localStorage.setItem("itachi_demo_ok", "1");
-    render();
-  });
-  document.getElementById("auth-activate-btn")?.addEventListener("click", async () => {
-    const key = (document.getElementById("auth-key-input")?.value || "").trim();
-    if (!key) { toast("Enter your Premium Key"); return; }
-    try {
-      const res = await api("POST", "/activate", { key, device_id: state.deviceId });
-      state.token = res.token || "";
-      state.premium = true;
-      state.showAuth = false;
-      state.demoSkipped = true;
-      localStorage.setItem("itachi_token", state.token);
-      localStorage.setItem("itachi_demo_ok", "1");
-      syncNativeTokens();
-      toast("Premium activated!");
-      loadCatalog();
+  document.querySelectorAll("[data-auth-mode]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.authMode = el.dataset.authMode;
+      state.authError = "";
       render();
-    } catch (e) { toast(e.message || "Activation failed"); }
-  });
-  document.getElementById("auth-pw-btn")?.addEventListener("click", async () => {
-    const password = (document.getElementById("auth-pw-input")?.value || "").trim();
-    if (!password) { toast("Enter your password"); return; }
-    try {
-      const res = await api("POST", "/login", { password, device_id: state.deviceId });
-      state.token = res.token || "";
-      state.premium = true;
-      state.showAuth = false;
-      state.demoSkipped = true;
-      localStorage.setItem("itachi_token", state.token);
-      localStorage.setItem("itachi_demo_ok", "1");
-      syncNativeTokens();
-      toast("Logged in!");
-      loadCatalog();
-      render();
-    } catch (e) { toast(e.message || "Login failed"); }
+    });
   });
 
-  // Dedicated Player Screen quick controls
+  document.getElementById("auth-submit-btn")?.addEventListener("click", async () => {
+    const isReg = state.authMode === "register";
+    const name = (document.getElementById("auth-name-input")?.value || "").trim();
+    const identifier = (document.getElementById("auth-ident-input")?.value || "").trim();
+    const password = (document.getElementById("auth-pw-input")?.value || "").trim();
+    if (!identifier || !password) {
+      state.authError = "Please enter your Phone/Gmail and Password.";
+      render();
+      return;
+    }
+    state.authBusy = true;
+    state.authError = "";
+    render();
+    try {
+      const endpoint = isReg ? "/web/auth/register" : "/web/auth/login";
+      const payload = isReg ? { name, identifier, password } : { identifier, password };
+      const res = await api("POST", endpoint, payload);
+      state.webUser = res.user;
+      state.premium = !!res.user?.is_premium;
+      state.showAuth = false;
+      localStorage.setItem("itachi_web_user", JSON.stringify(res.user));
+      toast(isReg ? "Account created! Welcome!" : (state.premium ? "Welcome back! Premium active." : "Logged in successfully!"));
+      fetchLatestApk();
+      loadCatalog();
+    } catch (e) {
+      state.authError = e.message || "Authentication failed.";
+    } finally {
+      state.authBusy = false;
+      render();
+    }
+  });
+
+  document.getElementById("web-logout-btn")?.addEventListener("click", () => {
+    state.webUser = null;
+    state.premium = false;
+    state.navPath = [];
+    localStorage.removeItem("itachi_web_user");
+    toast("Logged out");
+    render();
+  });
+
+  document.getElementById("settings-dl-apk")?.addEventListener("click", () => {
+    state.downloadAppPopup = { title: "Itachi Universe Official Android App", lectureId: null, hasPdf: false };
+    render();
+    fetchLatestApk();
+  });
+
+  document.getElementById("close-dl-app")?.addEventListener("click", () => { state.downloadAppPopup = null; render(); });
+  document.getElementById("close-dl-app-2")?.addEventListener("click", () => { state.downloadAppPopup = null; render(); });
+  document.getElementById("dl-app-backdrop")?.addEventListener("click", (e) => {
+    if (e.target.id === "dl-app-backdrop") { state.downloadAppPopup = null; render(); }
+  });
+  document.getElementById("popup-open-pdf")?.addEventListener("click", () => {
+    state.downloadAppPopup = null;
+  });
+
+    // Dedicated Player Screen quick controls
   document.getElementById("pl-back10")?.addEventListener("click", () => {
     const v = document.getElementById("itachi-video");
     if (v) v.currentTime = Math.max(0, (v.currentTime || 0) - 10);
