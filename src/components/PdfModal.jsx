@@ -20,21 +20,21 @@ export default function PdfModal({ pdf, onClose }) {
     const drivePreview = getDrivePreviewUrl(url);
 
     if (viewerMode === "native") {
-      return { src: url, label: "Direct Viewer" };
+      return { src: url, label: "PDF Notes" };
     }
     if (viewerMode === "gview") {
       return {
         src: `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(url)}`,
-        label: "Google Viewer",
+        label: "PDF Notes",
       };
     }
     // Auto mode: Drive preview if Google Drive, else direct PDF embed (works best for backend streams)
     if (drivePreview) {
-      return { src: drivePreview, label: "Drive Preview" };
+      return { src: drivePreview, label: "PDF Notes" };
     }
     return {
       src: `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(url)}`,
-      label: "PDF.js Reader",
+      label: "PDF Notes",
     };
   }, [pdf, viewerMode]);
 
@@ -90,7 +90,7 @@ export default function PdfModal({ pdf, onClose }) {
           fontSize: 12,
         }}
       >
-        <span className="sub">Preview blank? Tap Switch or Open directly.</span>
+        <span className="sub">Not loading? Tap Switch or Open.</span>
         <a
           className="btn xs soft"
           href={pdf.url}

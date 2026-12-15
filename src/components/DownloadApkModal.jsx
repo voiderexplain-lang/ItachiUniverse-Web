@@ -25,9 +25,9 @@ export default function DownloadApkModal({ popup, onClose, onOpenPdf }) {
 
   const dlUrl = apk?.url || GH_RELEASES_FALLBACK;
   const meta = loading
-    ? "Fetching latest GitHub Release APK..."
+    ? "Checking latest version..."
     : apk
-      ? `Latest Release ${apk.tag}${apk.sizeMb ? ` • ${apk.sizeMb} MB` : ""} • Direct Download`
+      ? `Version ${apk.version || "Latest"}${apk.sizeMb ? ` • ${apk.sizeMb} MB` : ""}`
       : "Download from official GitHub Releases";
 
   return (
@@ -61,7 +61,7 @@ export default function DownloadApkModal({ popup, onClose, onOpenPdf }) {
           <div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
             <ShieldCheck size={16} style={{ color: "var(--primary)", flexShrink: 0, marginTop: 2 }} />
             <span>
-              <strong>HD Encrypted Lectures:</strong> Course videos are protected and play smoothly in Full HD exclusively inside our Android app.
+              <strong>Full HD Lectures:</strong> Watch all course videos smoothly inside our Android app.
             </span>
           </div>
           <div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
@@ -73,7 +73,7 @@ export default function DownloadApkModal({ popup, onClose, onOpenPdf }) {
           <div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
             <Smartphone size={16} style={{ color: "var(--primary)", flexShrink: 0, marginTop: 2 }} />
             <span>
-              <strong>Same Account:</strong> Install the APK below and sign in with your Phone/Gmail or activate your Premium Key in the app.
+              <strong>Same Account:</strong> Sign in with your phone or Gmail in the app to continue learning.
             </span>
           </div>
         </div>
@@ -86,7 +86,7 @@ export default function DownloadApkModal({ popup, onClose, onOpenPdf }) {
           rel={apk ? undefined : "noopener noreferrer"}
           style={{ width: "100%", padding: "13px 18px", fontSize: 14 }}
         >
-          <Download size={17} /> Download Latest App (APK)
+          <Download size={17} /> Download Android App
         </a>
         <div className="sub" style={{ textAlign: "center", fontSize: 11.5, marginTop: -6 }}>
           {meta}

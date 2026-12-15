@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Hls from "hls.js";
-import { ArrowLeft, ShieldCheck, Gauge, Layers } from "lucide-react";
+import { ArrowLeft, Gauge, Layers } from "lucide-react";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
@@ -16,7 +16,7 @@ export default function VideoPreviewModal({ video, onClose }) {
     if (video.url) {
       return [
         {
-          label: video.kind === "hls" ? "Auto (HLS)" : "Default",
+          label: "Auto",
           url: video.url,
           kind: video.kind || "video",
           has_audio: true,
@@ -97,7 +97,7 @@ export default function VideoPreviewModal({ video, onClose }) {
       hls.on(Hls.Events.MANIFEST_PARSED, restorePos);
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (data?.fatal) {
-          setPlayerErr("Stream failed to load. Try switching quality below.");
+          setPlayerErr("Video couldn\'t load. Try another quality.");
         }
       });
     } else {
@@ -177,11 +177,11 @@ export default function VideoPreviewModal({ video, onClose }) {
         <div className="top-bar-title">
           <h2>{video.title || "Lecture Player"}</h2>
           <div className="sub" style={{ fontSize: 11.5 }}>
-            {video.encrypted ? "AES-256 Encrypted Stream" : "Protected Web Player"}
+            Now Playing
           </div>
         </div>
         <span className="badge teal" style={{ flexShrink: 0 }}>
-          <ShieldCheck size={12} /> {activeLabel}
+          {activeLabel}
         </span>
       </header>
 
@@ -210,11 +210,6 @@ export default function VideoPreviewModal({ video, onClose }) {
                 {video.title || "Lecture Video"}
               </div>
               <div className="card-meta" style={{ marginTop: 8 }}>
-                {video.encrypted && (
-                  <span className="badge teal">
-                    <ShieldCheck size={12} /> AES-256 Encrypted
-                  </span>
-                )}
                 <span className="meta-pill">{activeLabel}</span>
                 <span className="meta-pill">Speed {speed}x</span>
               </div>
@@ -235,7 +230,7 @@ export default function VideoPreviewModal({ video, onClose }) {
                         className={`chip ${streamIdx === idx ? "active" : ""}`}
                         onClick={() => handleSwitchQuality(idx)}
                       >
-                        {st.label || st.quality || (st.height ? `${st.height}p` : `Stream ${idx + 1}`)}
+                        {st.label || st.quality || (st.height ? `${st.height}p` : `Option ${idx + 1}`)}
                       </button>
                     ))}
                   </div>

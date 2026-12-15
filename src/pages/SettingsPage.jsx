@@ -91,7 +91,7 @@ export default function SettingsPage({
         {/* Theme Mode Card */}
         <div className="card col">
           <div style={{ fontWeight: 800, fontSize: 15.5 }}>Appearance</div>
-          <div className="sub">Switch between Dark Glass and Light Mode anytime.</div>
+          <div className="sub">Choose Dark or Light mode.</div>
           <div style={{ marginTop: 4 }}>
             <button className="btn sm soft" onClick={onToggleTheme}>
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}

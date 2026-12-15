@@ -130,7 +130,7 @@ export default function App() {
       if (!lec) return;
       // Play FREE lectures via backend /play/{id}/streams (AES-256 encrypted Cloudflare Worker / direct streams — NO YouTube iframe!)
       if (lec.free) {
-        showToast("Loading encrypted stream...");
+        showToast("Loading video...");
         try {
           const res = await apiFetch("GET", `/play/${lec.id}/streams`);
           if (res?.kind === "stream") {
@@ -159,11 +159,11 @@ export default function App() {
             });
             return;
           }
-          showToast("Stream unavailable right now.");
+          showToast("Video is unavailable right now.");
           return;
         } catch (err) {
           if (err?.status !== 403) {
-            showToast(err?.message || "Could not extract encrypted stream.");
+            showToast(err?.message || "Could not load video.");
             return;
           }
         }

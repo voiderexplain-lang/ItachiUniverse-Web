@@ -189,7 +189,7 @@ export default function LoginPage({ appName, onAuthSuccess, showToast }) {
               </span>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 19 }}>{appName || "Itachi Universe"}</div>
-                <div className="sub" style={{ fontSize: 12 }}>Official Study Web Portal</div>
+                <div className="sub" style={{ fontSize: 12 }}>Study Portal</div>
               </div>
             </div>
 
@@ -197,8 +197,7 @@ export default function LoginPage({ appName, onAuthSuccess, showToast }) {
               Study smarter across every device.
             </h1>
             <p className="sub" style={{ fontSize: 14.5, lineHeight: 1.65, margin: 0 }}>
-              Browse all batches, subjects, chapters, and PDF notes directly on the web with instant
-              OTP login — no Device ID lock, no Premium Key required on web.
+              Access all your batches, chapters, and PDF notes on any device with quick OTP login.
             </p>
           </div>
 
@@ -209,7 +208,7 @@ export default function LoginPage({ appName, onAuthSuccess, showToast }) {
             </div>
             <div className="card-row" style={{ gap: 10 }}>
               <span className="badge"><ShieldCheck size={12} /> Auto-Sync</span>
-              <span className="sub" style={{ fontSize: 13 }}>Existing app accounts sync Premium status automatically</span>
+              <span className="sub" style={{ fontSize: 13 }}>Your account and plan sync automatically</span>
             </div>
           </div>
         </div>
@@ -223,7 +222,7 @@ export default function LoginPage({ appName, onAuthSuccess, showToast }) {
                 <div style={{ fontWeight: 800, fontSize: 18 }}>{appName || "Itachi Universe"}</div>
                 <div className="sub" style={{ fontSize: 12 }}>
                   {mode === "otp"
-                    ? "Fast passwordless OTP sign-in"
+                    ? "Sign in with a quick OTP"
                     : mode === "register"
                     ? "Create your free web account"
                     : "Existing user password sign-in"}
@@ -316,7 +315,7 @@ export default function LoginPage({ appName, onAuthSuccess, showToast }) {
               </button>
 
               <div className="sub" style={{ fontSize: 12, textAlign: "center" }}>
-                New user? OTP automatically creates your account too — no separate signup needed.
+                New here? Your account is created automatically with OTP.
               </div>
             </form>
           )}

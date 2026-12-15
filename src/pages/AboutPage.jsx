@@ -47,7 +47,7 @@ export default function AboutPage({ about, onOpenApkPopup }) {
               {displayName}
             </div>
             <div className="sub" style={{ fontSize: 13.5, marginTop: 3 }}>
-              {tagline || "Official study platform for batches, notes, lectures, and media tools."}
+              {tagline || "Your study platform for batches, lectures, notes, and downloads."}
             </div>
           </div>
         </div>
@@ -59,7 +59,7 @@ export default function AboutPage({ about, onOpenApkPopup }) {
             className="btn sm"
             onClick={() => onOpenApkPopup({ title: "Itachi Universe Android App" })}
           >
-            <Download size={15} /> Download Official Android App (APK)
+            <Download size={15} /> Download Android App
           </button>
         </div>
       </div>

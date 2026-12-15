@@ -63,7 +63,7 @@ export default function DownloaderPage({ showToast, onPlayPreview }) {
         : [];
       setResult({ ...res, qualities: list });
       if (list.length === 0) {
-        setError("No downloadable streams found for this link.");
+        setError("No downloadable video found for this link.");
       }
     } catch (err) {
       setError(err.message || "Could not extract video from this link.");
@@ -122,7 +122,7 @@ export default function DownloaderPage({ showToast, onPlayPreview }) {
     ]);
     setCustomTitle("");
     setCustomUrl("");
-    showToast("Stream saved!");
+    showToast("Link saved!");
   }
 
   const qualities = result?.qualities || [];
@@ -365,7 +365,7 @@ export default function DownloaderPage({ showToast, onPlayPreview }) {
       ) : (
         <div className="stack" style={{ gap: 16 }}>
           <form className="card col" onSubmit={addCustomSaved}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>Add Custom Stream URL</div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Save a Video Link</div>
             <input
               className="input"
               type="text"
@@ -376,19 +376,19 @@ export default function DownloaderPage({ showToast, onPlayPreview }) {
             <input
               className="input"
               type="text"
-              placeholder="https://... (.mp4, .m3u8, or direct link)"
+              placeholder="Paste video link here..."
               value={customUrl}
               onChange={(e) => setCustomUrl(e.target.value)}
             />
             <button className="btn sm" type="submit" style={{ alignSelf: "flex-start" }}>
-              <Plus size={15} /> Save Stream
+              <Plus size={15} /> Save Link
             </button>
           </form>
 
           {saved.length === 0 ? (
             <div className="card empty-state">
               <Bookmark size={28} style={{ opacity: 0.45 }} />
-              <div>No saved streams yet.</div>
+              <div>No saved links yet.</div>
             </div>
           ) : (
             <div className="grid-cards">
