@@ -799,6 +799,8 @@ function renderAdmin() {
         <input class="input" data-cfg-text="app_name" value="${esc(t.app_name || "Itachi Universe")}" />
         <label class="sub">Maintenance Message</label>
         <input class="input" data-cfg-str="maintenance_message" value="${esc(d.maintenance_message || "")}" />
+        <label class="sub">Hybrid Web Shell URL (e.g. https://itachiuniverse.vercel.app/)</label>
+        <input class="input" data-cfg-str="web_shell_url" placeholder="https://itachiuniverse.vercel.app/" value="${esc(d.web_shell_url || "")}" />
         <label class="sub">Admin Telegram URL</label>
         <input class="input" data-cfg-str="admin_telegram_url" value="${esc(d.admin_telegram_url || "")}" />
         <button class="btn" id="admin-save-cfg" ${state.adminBusy ? "disabled" : ""}>Save & Publish Live</button>
