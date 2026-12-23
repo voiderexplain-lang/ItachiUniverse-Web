@@ -1,5 +1,6 @@
 import React from "react";
-import { Download, LogOut, Moon, Sun, ShieldCheck } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Download, LogIn, LogOut, Moon, Sun, ShieldCheck } from "lucide-react";
 
 const ACCENTS = [
   { key: "crimson", label: "Crimson", hex: "#ff4d6d" },
@@ -19,6 +20,7 @@ export default function SettingsPage({
   onOpenApkPopup,
   onLogout,
 }) {
+  const nav = useNavigate();
   const displayName =
     user?.name && user.name.toLowerCase() !== "my device" ? user.name : "Student";
 
@@ -68,7 +70,7 @@ export default function SettingsPage({
                   wordBreak: "break-word",
                 }}
               >
-                {user?.email || user?.phone || "Web Account"}
+                {user ? (user.email || user.phone || "Web Account") : "Guest Visitor"}
               </div>
             </div>
           </div>
@@ -82,9 +84,15 @@ export default function SettingsPage({
             >
               <Download size={15} /> Download Android App
             </button>
-            <button className="btn sm soft" onClick={onLogout}>
-              <LogOut size={15} /> Sign Out
-            </button>
+            {user ? (
+              <button className="btn sm soft" onClick={onLogout}>
+                <LogOut size={15} /> Sign Out
+              </button>
+            ) : (
+              <button className="btn sm soft" onClick={() => nav("/login")}>
+                <LogIn size={15} /> Login / Sign Up
+              </button>
+            )}
           </div>
         </div>
 

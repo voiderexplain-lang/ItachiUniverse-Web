@@ -1,6 +1,6 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, BookOpen, Download, Settings, Info, Smartphone } from "lucide-react";
+import { Home, BookOpen, Download, Settings, Info, Smartphone, LogIn } from "lucide-react";
 
 export default function AppShell({ user, appName, showDownloader, onOpenApkPopup, children }) {
   const nav = useNavigate();
@@ -57,33 +57,23 @@ export default function AppShell({ user, appName, showDownloader, onOpenApkPopup
               <Smartphone size={15} /> Get Android App
             </button>
           )}
-          <div className="sidebar-user">
-            <span className="avatar-circle">{userInitial}</span>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: 13,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {user?.name || "Student"}
-              </div>
-              <div
-                className="sub"
-                style={{
-                  fontSize: 11.5,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {user?.email || user?.phone || "Signed in"}
+          {user ? (
+            <div className="sidebar-user">
+              <span className="avatar-circle">{userInitial}</span>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {user?.name || "Student"}
+                </div>
+                <div className="sub" style={{ fontSize: 11.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {user?.email || user?.phone || "Signed in"}
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <button className="btn sm soft full" onClick={() => nav("/login")}>
+              <LogIn size={15} /> Login / Sign Up
+            </button>
+          )}
         </div>
       </aside>
 

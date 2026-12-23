@@ -8,6 +8,7 @@ import VideoPreviewModal from "./components/VideoPreviewModal.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import FolderPage from "./pages/FolderPage.jsx";
+import CategoryPage from "./pages/CategoryPage.jsx";
 import DownloaderPage from "./pages/DownloaderPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
@@ -105,9 +106,7 @@ export default function App() {
   }, [loadConfig]);
 
   useEffect(() => {
-    if (user) {
-      loadCatalog();
-    }
+    loadCatalog();
   }, [user, loadCatalog]);
 
   const handleAuthSuccess = useCallback((u) => {
@@ -122,7 +121,7 @@ export default function App() {
     setPdfModal(null);
     setVideoPreview(null);
     showToast("Signed out.");
-    nav("/login", { replace: true });
+    nav("/", { replace: true });
   }, [nav, showToast]);
 
   const handlePlayLecture = useCallback(
@@ -208,7 +207,7 @@ export default function App() {
   }, []);
 
   const appName = config?.app_name || "Itachi Universe";
-  const showDownloader = config?.downloader_enabled !== false;
+  const showDownloader = false;
 
   return (
     <>
@@ -231,148 +230,119 @@ export default function App() {
         <Route
           path="/"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-                <HomePage
-                  mode="home"
-                  user={user}
-                  appName={appName}
-                  batches={batches}
-                  loadingCatalog={loadingCatalog}
-                  catalogError={catalogError}
-                  announce={announce}
-                  onReloadCatalog={loadCatalog}
-                  onPlayLecture={handlePlayLecture}
-                  onOpenPdf={handleOpenPdf}
-                  onOpenApkPopup={setApkPopup}
-                />
-              </AppShell>
-            )
+            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
+              <HomePage
+                mode="home"
+                user={user}
+                appName={appName}
+                batches={batches}
+                loadingCatalog={loadingCatalog}
+                catalogError={catalogError}
+                announce={announce}
+                onReloadCatalog={loadCatalog}
+                onPlayLecture={handlePlayLecture}
+                onOpenPdf={handleOpenPdf}
+                onOpenApkPopup={setApkPopup}
+              />
+            </AppShell>
           }
         />
 
         <Route
           path="/library"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-                <HomePage
-                  mode="library"
-                  user={user}
-                  appName={appName}
-                  batches={batches}
-                  loadingCatalog={loadingCatalog}
-                  catalogError={catalogError}
-                  announce={announce}
-                  onReloadCatalog={loadCatalog}
-                  onPlayLecture={handlePlayLecture}
-                  onOpenPdf={handleOpenPdf}
-                  onOpenApkPopup={setApkPopup}
-                />
-              </AppShell>
-            )
+            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
+              <HomePage
+                mode="library"
+                user={user}
+                appName={appName}
+                batches={batches}
+                loadingCatalog={loadingCatalog}
+                catalogError={catalogError}
+                announce={announce}
+                onReloadCatalog={loadCatalog}
+                onPlayLecture={handlePlayLecture}
+                onOpenPdf={handleOpenPdf}
+                onOpenApkPopup={setApkPopup}
+              />
+            </AppShell>
           }
         />
 
         <Route
-          path="/downloader"
+          path="/category/:catKey"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-                <DownloaderPage showToast={showToast} onPlayPreview={setVideoPreview} />
-              </AppShell>
-            )
+            <CategoryPage
+              batches={batches}
+              loadingCatalog={loadingCatalog}
+              onPlayLecture={handlePlayLecture}
+              onOpenPdf={handleOpenPdf}
+              onOpenApkPopup={setApkPopup}
+            />
           }
         />
 
         <Route
           path="/settings"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-                <SettingsPage
-                  user={user}
-                  theme={theme}
-                  accent={accent}
-                  onToggleTheme={toggleTheme}
-                  onChangeAccent={setAccent}
-                  onOpenApkPopup={setApkPopup}
-                  onLogout={handleLogout}
-                />
-              </AppShell>
-            )
+            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
+              <SettingsPage
+                user={user}
+                theme={theme}
+                accent={accent}
+                onToggleTheme={toggleTheme}
+                onChangeAccent={setAccent}
+                onOpenApkPopup={setApkPopup}
+                onLogout={handleLogout}
+              />
+            </AppShell>
           }
         />
 
         <Route
           path="/about"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-                <AboutPage about={about} onOpenApkPopup={setApkPopup} />
-              </AppShell>
-            )
+            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
+              <AboutPage about={about} onOpenApkPopup={setApkPopup} />
+            </AppShell>
           }
         />
 
-        {/* Dedicated full-screen folder pages (separate routes, no bottom nav) */}
         <Route
           path="/batch/:batchId"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <FolderPage
-                batches={batches}
-                loadingCatalog={loadingCatalog}
-                onPlayLecture={handlePlayLecture}
-                onOpenPdf={handleOpenPdf}
-              />
-            )
+            <FolderPage
+              batches={batches}
+              loadingCatalog={loadingCatalog}
+              onPlayLecture={handlePlayLecture}
+              onOpenPdf={handleOpenPdf}
+            />
           }
         />
         <Route
           path="/batch/:batchId/subject/:subjectId"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <FolderPage
-                batches={batches}
-                loadingCatalog={loadingCatalog}
-                onPlayLecture={handlePlayLecture}
-                onOpenPdf={handleOpenPdf}
-              />
-            )
+            <FolderPage
+              batches={batches}
+              loadingCatalog={loadingCatalog}
+              onPlayLecture={handlePlayLecture}
+              onOpenPdf={handleOpenPdf}
+            />
           }
         />
         <Route
           path="/batch/:batchId/subject/:subjectId/unit/:unitId"
           element={
-            !user ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <FolderPage
-                batches={batches}
-                loadingCatalog={loadingCatalog}
-                onPlayLecture={handlePlayLecture}
-                onOpenPdf={handleOpenPdf}
-              />
-            )
+            <FolderPage
+              batches={batches}
+              loadingCatalog={loadingCatalog}
+              onPlayLecture={handlePlayLecture}
+              onOpenPdf={handleOpenPdf}
+            />
           }
         />
 
-        <Route path="*" element={<Navigate to={user ? "/" : "/login"} replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
       <DownloadApkModal

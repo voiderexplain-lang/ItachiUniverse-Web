@@ -3,9 +3,9 @@ export const API_BASE = (
 ).replace(/\/+$/, "");
 
 export const GH_RELEASES_API =
-  "https://api.github.com/repos/teznarayansharma744-design/ItachiUniverse-Android/releases?per_page=10";
+  "https://api.github.com/repos/voiderexplain-lang/ItachiUniverse-Android/releases?per_page=10";
 export const GH_RELEASES_FALLBACK =
-  "https://github.com/teznarayansharma744-design/ItachiUniverse-Android/releases";
+  "https://github.com/voiderexplain-lang/ItachiUniverse-Android/releases";
 
 export async function apiFetch(method, path, body = null, token = "") {
   const headers = { Accept: "application/json" };
@@ -120,4 +120,8 @@ export function fmtDur(sec) {
 export function extractUrl(text) {
   const m = String(text || "").match(/https?:\/\/[^\s"'<>]+/i);
   return m ? m[0] : "";
+}
+
+export function isDirectRoot(batch) {
+  return Boolean(batch && typeof batch.name === "string" && batch.name.startsWith("__direct__"));
 }
