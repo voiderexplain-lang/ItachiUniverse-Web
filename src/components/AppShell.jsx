@@ -1,96 +1,116 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, BookOpen, Download, Settings, Info, Smartphone, LogIn } from "lucide-react";
+import {
+  Home,
+  BookOpen,
+  Settings,
+  Info,
+  Smartphone,
+  LogIn,
+  Sparkles,
+} from "lucide-react";
 
-export default function AppShell({ user, appName, showDownloader, onOpenApkPopup, children }) {
+export default function AppShell({ user, appName, onOpenApkPopup, children }) {
   const nav = useNavigate();
   const { pathname } = useLocation();
 
   const items = [
     { path: "/", label: "Home", Icon: Home },
     { path: "/library", label: "Library", Icon: BookOpen },
-    ...(showDownloader ? [{ path: "/downloader", label: "Download", Icon: Download }] : []),
     { path: "/settings", label: "Settings", Icon: Settings },
     { path: "/about", label: "About", Icon: Info },
   ];
 
-  const userInitial = (user?.name || user?.email || user?.phone || "U")
+  const userInitial = (user?.name || user?.email || user?.phone || "S")
     .trim()
     .charAt(0)
     .toUpperCase();
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand-box">
-          <div className="brand-logo-row">
-            <span className="brand-dot">{(appName || "I").charAt(0).toUpperCase()}</span>
-            <span className="brand-title">{appName || "Itachi Universe"}</span>
-          </div>
-          <span className={`badge ${user?.is_premium ? "teal" : ""}`}>
-            {user?.is_premium ? "PRO" : "FREE"}
-          </span>
-        </div>
+    <div className="neo-shell">
+      {/* Ambient top spotlight glow */}
+      <div className="neo-ambient" aria-hidden="true" />
 
-        <nav className="nav-list">
-          {items.map(({ path, label, Icon }) => {
-            const active = pathname === path;
-            return (
-              <button
-                key={path}
-                className={`nav-item ${active ? "active" : ""}`}
-                onClick={() => nav(path)}
-              >
-                <Icon size={18} />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
+      {/* Sleek Sticky Glass Top Navbar */}
+      <header className="neo-topbar">
+        <div className="neo-topbar-inner">
+          <button className="neo-brand" onClick={() => nav("/")}>
+            <span className="neo-brand-mark">
+              <Sparkles size={16} />
+            </span>
+            <span className="neo-brand-text">{appName || "Itachi Universe"}</span>
+          </button>
 
-        <div className="sidebar-footer">
-          {onOpenApkPopup && (
+          <nav className="neo-desk-nav" aria-label="Primary">
+            {items.map(({ path, label, Icon }) => {
+              const active = pathname === path;
+              return (
+                <button
+                  key={path}
+                  className={`neo-nav-pill ${active ? "active" : ""}`}
+                  onClick={() => nav(path)}
+                >
+                  <Icon size={15} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="neo-top-actions">
             <button
-              className="btn sm full"
-              onClick={() => onOpenApkPopup({ title: "Itachi Universe Android App" })}
+              className="live-pill-btn"
+              onClick={() => nav("/category/live")}
+              title="Live Classes"
             >
-              <Smartphone size={15} /> Get Android App
+              <span className="live-dot pulse" /> LIVE
             </button>
-          )}
-          {user ? (
-            <div className="sidebar-user">
-              <span className="avatar-circle">{userInitial}</span>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {user?.name || "Student"}
-                </div>
-                <div className="sub" style={{ fontSize: 11.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {user?.email || user?.phone || "Signed in"}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <button className="btn sm soft full" onClick={() => nav("/login")}>
-              <LogIn size={15} /> Login / Sign Up
-            </button>
-          )}
+
+            {onOpenApkPopup && (
+              <button
+                className="neo-app-btn"
+                onClick={() =>
+                  onOpenApkPopup({ title: "Itachi Universe Android App" })
+                }
+              >
+                <Smartphone size={14} />
+                <span className="hide-xs">Get App</span>
+              </button>
+            )}
+
+            {user ? (
+              <button
+                className="neo-user-chip"
+                onClick={() => nav("/settings")}
+                title={user?.name || "Account"}
+              >
+                <span className="neo-avatar">{userInitial}</span>
+                <span className="hide-sm">{user?.name || "Student"}</span>
+              </button>
+            ) : (
+              <button className="neo-login-btn" onClick={() => nav("/login")}>
+                <LogIn size={14} />
+                <span>Login</span>
+              </button>
+            )}
+          </div>
         </div>
-      </aside>
+      </header>
 
-      <main className="main-wrap page-enter">{children}</main>
+      {/* Centered Modern Content Container */}
+      <main className="neo-main page-enter">{children}</main>
 
-      <nav className="bottom-nav" aria-label="Main Navigation">
+      {/* Mobile Floating Glass Bottom Dock */}
+      <nav className="neo-mobile-dock" aria-label="Mobile Navigation">
         {items.map(({ path, label, Icon }) => {
           const active = pathname === path;
           return (
             <button
               key={path}
-              className={`bnav-item ${active ? "active" : ""}`}
+              className={`neo-dock-item ${active ? "active" : ""}`}
               onClick={() => nav(path)}
             >
-              <span className="bnav-pill">
-                <Icon size={19} />
-              </span>
+              <Icon size={19} />
               <span>{label}</span>
             </button>
           );

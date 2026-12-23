@@ -9,6 +9,7 @@ import {
   Search,
   CheckCircle2,
   X,
+  GraduationCap,
 } from "lucide-react";
 import {
   apiFetch,
@@ -17,6 +18,7 @@ import {
   isDirectRoot,
   itemName,
   plural,
+  thumbUrl,
 } from "../api.js";
 import ThumbBadge from "../components/ThumbBadge.jsx";
 
@@ -274,37 +276,39 @@ export default function CategoryPage({
                   Folders ({folders.length})
                 </span>
               </div>
-              <div className="grid-cards">
+              <div className="neo-course-grid">
                 {folders.map((b) => {
                   const title = itemName(b, `Course #${b.id}`);
                   const subjCount = (b.subjects || []).length;
                   const lecCount = countBatchLectures(b);
+                  const img = thumbUrl("batch", b);
                   return (
                     <div
                       key={b.id}
-                      className="card interactive"
+                      className="neo-course-card"
                       onClick={() => nav(`/batch/${b.id}`)}
                     >
-                      <div className="card-row">
-                        <ThumbBadge kind="batch" item={b} label={title} size="md" />
-                        <div className="card-body">
-                          <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                            <span>{title}</span>
-                            {b.is_new && <span className="new-pill">NEW</span>}
+                      <div className="neo-course-thumb">
+                        {img ? (
+                          <img src={img} alt={title} loading="lazy" />
+                        ) : (
+                          <div className="neo-course-fallback">
+                            <GraduationCap size={32} />
                           </div>
-                          <div className="card-meta">
-                            <span className="meta-pill">
-                              {plural(subjCount, "folder")}
-                            </span>
-                            <span className="meta-pill">
-                              {plural(lecCount, "file")}
-                            </span>
-                          </div>
+                        )}
+                        {b.is_new && <span className="neo-thumb-badge">NEW</span>}
+                      </div>
+                      <div className="neo-course-body">
+                        <div className="neo-course-title">{title}</div>
+                        <div className="neo-course-meta">
+                          <span>{plural(subjCount, "folder")}</span>
+                          <span>•</span>
+                          <span>{plural(lecCount, "file")}</span>
                         </div>
-                        <ChevronRight
-                          size={19}
-                          style={{ color: "var(--text-3)", flexShrink: 0 }}
-                        />
+                        <div className="neo-course-cta">
+                          <span>Open</span>
+                          <ChevronRight size={15} />
+                        </div>
                       </div>
                     </div>
                   );

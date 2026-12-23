@@ -11,13 +11,15 @@ import {
   ExternalLink,
   BookOpen,
   X,
-  LogIn,
   Radio,
   ClipboardCheck,
   Bell,
   FolderOpen,
   ScrollText,
   GraduationCap,
+  ArrowUpRight,
+  Sparkles,
+  Layers,
 } from "lucide-react";
 import {
   countBatchLectures,
@@ -25,6 +27,7 @@ import {
   isDirectRoot,
   itemName,
   plural,
+  thumbUrl,
 } from "../api.js";
 import ThumbBadge from "../components/ThumbBadge.jsx";
 
@@ -32,22 +35,28 @@ const HUB_CARDS = [
   {
     key: "courses",
     title: "Courses",
-    badge: "Batches",
-    grad: "linear-gradient(135deg, #e53955, #a81d3a)",
+    badge: "Full Sem Batches",
+    grad: "linear-gradient(135deg, #ff2e55, #a31032)",
+    glow: "rgba(255, 46, 85, 0.22)",
     Icon: GraduationCap,
+    featured: true,
   },
   {
     key: "live",
     title: "Live",
     badge: "Live Classes",
     grad: "linear-gradient(135deg, #ff1744, #d50000)",
+    glow: "rgba(255, 23, 68, 0.24)",
     Icon: Radio,
+    featured: true,
+    isLive: true,
   },
   {
     key: "tests",
     title: "Tests",
     badge: "MCQ & Quiz",
     grad: "linear-gradient(135deg, #0ea5e9, #2563eb)",
+    glow: "rgba(14, 165, 233, 0.18)",
     Icon: ClipboardCheck,
   },
   {
@@ -55,6 +64,7 @@ const HUB_CARDS = [
     title: "Syllabus",
     badge: "Branch & Sem",
     grad: "linear-gradient(135deg, #10b981, #047857)",
+    glow: "rgba(16, 185, 129, 0.18)",
     Icon: BookOpen,
   },
   {
@@ -62,6 +72,7 @@ const HUB_CARDS = [
     title: "Notice",
     badge: "Updates",
     grad: "linear-gradient(135deg, #f59e0b, #d97706)",
+    glow: "rgba(245, 158, 11, 0.18)",
     Icon: Bell,
   },
   {
@@ -69,6 +80,7 @@ const HUB_CARDS = [
     title: "Study Material",
     badge: "Notes & PDFs",
     grad: "linear-gradient(135deg, #8b5cf6, #6d28d9)",
+    glow: "rgba(139, 92, 246, 0.18)",
     Icon: FolderOpen,
   },
   {
@@ -76,6 +88,7 @@ const HUB_CARDS = [
     title: "PYQ Bank",
     badge: "Past Papers",
     grad: "linear-gradient(135deg, #ec4899, #be185d)",
+    glow: "rgba(236, 72, 153, 0.18)",
     Icon: ScrollText,
   },
 ];
@@ -101,7 +114,9 @@ export default function HomePage({
     if (!q) return [];
     const hits = [];
     for (const b of batches) {
-      const bName = isDirectRoot(b) ? (b.category || "Direct").toUpperCase() : itemName(b, "Course");
+      const bName = isDirectRoot(b)
+        ? (b.category || "Direct").toUpperCase()
+        : itemName(b, "Course");
       for (const l of b.lectures || []) {
         if (itemName(l).toLowerCase().includes(q)) {
           hits.push({ lecture: l, path: bName });
@@ -128,14 +143,21 @@ export default function HomePage({
   }, [query, batches]);
 
   const greetingName =
-    user?.name && user.name.toLowerCase() !== "my device" ? user.name : "Student";
+    user?.name && user.name.toLowerCase() !== "my device" ? user.name : null;
 
   // Library strictly shows Courses (no __direct__ holders, no other categories)
   const libraryBatches = useMemo(
     () =>
       (batches || []).filter(
-        (b) => !isDirectRoot(b) && (b.category || "courses").toLowerCase() === "courses"
+        (b) =>
+          !isDirectRoot(b) &&
+          (b.category || "courses").toLowerCase() === "courses"
       ),
+    [batches]
+  );
+
+  const totalFiles = useMemo(
+    () => (batches || []).reduce((acc, b) => acc + countBatchLectures(b), 0),
     [batches]
   );
 
@@ -151,42 +173,15 @@ export default function HomePage({
   };
 
   return (
-    <div>
-      {/* Clean Responsive Header — Direct Home with Top-Right Live + Login */}
-      <div className="page-head">
-        <div className="page-head-left">
-          {mode === "home" && <div className="greeting">Hello, {greetingName}</div>}
-          <h1>{mode === "library" ? "Library" : appName || "Itachi Universe"}</h1>
-        </div>
-        <div className="page-head-actions">
-          <button
-            className="live-pill-btn"
-            onClick={() => nav("/category/live")}
-            title="Live Classes"
-          >
-            <span className="live-dot" /> LIVE
-          </button>
-          {!user ? (
-            <button className="btn xs" onClick={() => nav("/login")}>
-              <LogIn size={13} /> Login
-            </button>
-          ) : (
-            <button
-              className="btn xs soft"
-              onClick={() => onOpenApkPopup({ title: "Itachi Universe Android App" })}
-            >
-              <Download size={13} /> Get App
-            </button>
-          )}
-        </div>
-      </div>
-
+    <div className="neo-home">
       {/* Announcement Banner */}
       {mode === "home" && announce?.text && (
-        <div className="announce-banner">
+        <div className="neo-announce">
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-            <Megaphone size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
-            <span style={{ fontWeight: 600, wordBreak: "break-word" }}>{announce.text}</span>
+            <Megaphone size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
+            <span style={{ fontWeight: 600, fontSize: 13.5, wordBreak: "break-word" }}>
+              {announce.text}
+            </span>
           </div>
           {announce.link && (
             <a
@@ -201,34 +196,107 @@ export default function HomePage({
         </div>
       )}
 
-      {/* Search Bar (Home) */}
+      {/* Modern Hero Banner (Home Only) */}
       {mode === "home" && (
-        <div className="search-bar">
-          <Search size={18} style={{ color: "var(--text-3)", flexShrink: 0 }} />
-          <input
-            type="text"
-            placeholder="Search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query && (
+        <section className="neo-hero">
+          <div className="neo-hero-badge">
+            <Sparkles size={13} />
+            <span>
+              {greetingName
+                ? `Welcome back, ${greetingName}`
+                : "Polytechnic Study Hub • All Branches"}
+            </span>
+          </div>
+          <h1 className="neo-hero-title">
+            Learn Smarter with{" "}
+            <span className="neo-grad-text">{appName || "Itachi Universe"}</span>
+          </h1>
+          <p className="neo-hero-sub">
+            Live &amp; recorded lectures, chapter-wise panel PDFs, PYQ papers,
+            VVI questions &amp; objective tests — organized in one fast platform.
+          </p>
+
+          {/* Integrated Glass Search Bar */}
+          <div className="neo-search">
+            <Search size={18} style={{ color: "var(--text-3)", flexShrink: 0 }} />
+            <input
+              type="text"
+              placeholder="Search courses, lectures, PDFs..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                className="icon-btn"
+                style={{ width: 28, height: 28, borderRadius: 999 }}
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="neo-hero-actions">
             <button
-              className="icon-btn"
-              style={{ width: 28, height: 28, borderRadius: 999 }}
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
+              className="neo-btn-primary"
+              onClick={() => nav("/category/courses")}
             >
-              <X size={14} />
+              <Play size={15} /> Explore Courses
             </button>
-          )}
+            <button
+              className="neo-btn-glass"
+              onClick={() =>
+                onOpenApkPopup({ title: "Itachi Universe Android App" })
+              }
+            >
+              <Download size={15} /> Download Android App
+            </button>
+          </div>
+
+          <div className="neo-hero-stats">
+            <div className="neo-stat-pill">
+              <Layers size={13} />
+              <span>{libraryBatches.length} Courses</span>
+            </div>
+            <div className="neo-stat-pill">
+              <Play size={13} />
+              <span>{totalFiles}+ Lectures &amp; PDFs</span>
+            </div>
+            <div className="neo-stat-pill">
+              <ClipboardCheck size={13} />
+              <span>PYQ • VVI • Tests</span>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Library Header */}
+      {mode === "library" && (
+        <div className="neo-sec-head" style={{ marginTop: 4 }}>
+          <div>
+            <h1 style={{ fontSize: 28, fontWeight: 900, margin: 0, letterSpacing: "-0.6px" }}>
+              Course Library
+            </h1>
+            <div className="sub" style={{ fontSize: 13.5, marginTop: 4 }}>
+              All structured semester batches &amp; courses
+            </div>
+          </div>
+          <button
+            className="btn xs ghost"
+            onClick={onReloadCatalog}
+            disabled={loadingCatalog}
+          >
+            <RefreshCw size={13} /> Refresh
+          </button>
         </div>
       )}
 
       {/* Search Results */}
       {query.trim() ? (
-        <div>
-          <div className="section-bar">
-            <span className="section-label">Search Results ({searchHits.length})</span>
+        <section style={{ marginTop: 18 }}>
+          <div className="neo-sec-head">
+            <h2 className="neo-sec-title">Search Results ({searchHits.length})</h2>
           </div>
           {searchHits.length === 0 ? (
             <div className="card empty-state">
@@ -263,7 +331,7 @@ export default function HomePage({
                   <div className="lecture-actions">
                     {lecture.has_video !== false && (
                       <button className="btn sm" onClick={() => onPlayLecture(lecture)}>
-                        <Play size={14} /> Play Video
+                        <Play size={14} /> Watch
                       </button>
                     )}
                     {lecture.has_pdf && (
@@ -276,80 +344,130 @@ export default function HomePage({
               ))}
             </div>
           )}
-        </div>
+        </section>
       ) : mode === "home" ? (
-        <div>
-          {/* 7 Study Hub Cards (exact Android App order with Live at #2) */}
-          <div className="section-bar">
-            <span className="section-label">Explore</span>
-            <button
-              className="btn xs ghost"
-              onClick={() => nav("/category/all")}
-            >
-              See All
-            </button>
-          </div>
-
-          {catalogError && (
-            <div className="error-box" style={{ marginBottom: 14 }}>
-              {catalogError}
+        <>
+          {/* Bento Grid: 7 Study Hub Categories */}
+          <section style={{ marginTop: 26 }}>
+            <div className="neo-sec-head">
+              <h2 className="neo-sec-title">Study Hub</h2>
+              <button className="neo-link-btn" onClick={() => nav("/category/all")}>
+                View All <ArrowUpRight size={14} />
+              </button>
             </div>
+
+            {catalogError && (
+              <div className="error-box" style={{ marginBottom: 14 }}>
+                {catalogError}
+              </div>
+            )}
+
+            <div className="neo-bento">
+              {HUB_CARDS.map(({ key, title, badge, grad, glow, Icon, featured, isLive }) => {
+                const cnt = countForCat(key);
+                return (
+                  <button
+                    key={key}
+                    className={`neo-bento-card ${featured ? "featured" : ""}`}
+                    style={{ "--card-glow": glow }}
+                    onClick={() => nav(`/category/${key}`)}
+                  >
+                    <div className="neo-bento-top">
+                      <span className="neo-bento-icon" style={{ background: grad }}>
+                        <Icon size={21} color="#fff" />
+                      </span>
+                      {isLive ? (
+                        <span className="neo-live-tag">
+                          <span className="live-dot pulse" /> LIVE
+                        </span>
+                      ) : cnt > 0 ? (
+                        <span className="neo-count-tag">{cnt}</span>
+                      ) : (
+                        <ArrowUpRight size={16} className="neo-bento-arrow" />
+                      )}
+                    </div>
+                    <div className="neo-bento-title">{title}</div>
+                    <div className="neo-bento-sub">{badge}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Featured Courses 16:9 Showcase Right on Home */}
+          {libraryBatches.length > 0 && (
+            <section style={{ marginTop: 32 }}>
+              <div className="neo-sec-head">
+                <h2 className="neo-sec-title">Featured Courses</h2>
+                <button className="neo-link-btn" onClick={() => nav("/library")}>
+                  All Courses <ArrowUpRight size={14} />
+                </button>
+              </div>
+
+              <div className="neo-course-grid">
+                {libraryBatches.slice(0, 6).map((b) => {
+                  const title = itemName(b, `Course #${b.id}`);
+                  const subjCount = (b.subjects || []).length;
+                  const lecCount = countBatchLectures(b);
+                  const img = thumbUrl("batch", b);
+                  return (
+                    <div
+                      key={b.id}
+                      className="neo-course-card"
+                      onClick={() => nav(`/batch/${b.id}`)}
+                    >
+                      <div className="neo-course-thumb">
+                        {img ? (
+                          <img src={img} alt={title} loading="lazy" />
+                        ) : (
+                          <div className="neo-course-fallback">
+                            <GraduationCap size={34} />
+                          </div>
+                        )}
+                        {b.is_new && <span className="neo-thumb-badge">NEW</span>}
+                      </div>
+                      <div className="neo-course-body">
+                        <div className="neo-course-title">{title}</div>
+                        <div className="neo-course-meta">
+                          <span>{plural(subjCount, "subject")}</span>
+                          <span>•</span>
+                          <span>{plural(lecCount, "video")}</span>
+                        </div>
+                        <div className="neo-course-cta">
+                          <span>Open Course</span>
+                          <ChevronRight size={15} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           )}
 
-          <div className="hub-grid">
-            {HUB_CARDS.map(({ key, title, badge, grad, Icon }) => {
-              const cnt = countForCat(key);
-              return (
-                <button
-                  key={key}
-                  className="hub-card"
-                  onClick={() => nav(`/category/${key}`)}
-                >
-                  <span className="hub-icon" style={{ background: grad }}>
-                    <Icon size={22} color="#fff" />
-                  </span>
-                  <div className="hub-title">{title}</div>
-                  <div className="hub-sub">
-                    {cnt > 0 ? `${badge} • ${cnt}` : badge}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Quick Download App CTA Banner for Web Visitors */}
-          <div className="card" style={{ marginTop: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 15 }}>Get the Itachi Universe Android App</div>
-              <div className="sub" style={{ fontSize: 12.5 }}>
-                Watch HD lectures offline, attempt MCQ tests &amp; read PDFs smoothly.
-              </div>
+          {/* Sleek Android App Promo Card */}
+          <section className="neo-app-banner" style={{ marginTop: 32 }}>
+            <div className="neo-app-banner-text">
+              <div className="neo-app-pill">ANDROID APP</div>
+              <h3>Study Offline. Zero Distractions.</h3>
+              <p>
+                Download lectures offline, attempt interactive MCQ tests, and
+                read panel PDFs smoothly in the official Itachi Universe App.
+              </p>
             </div>
             <button
-              className="btn sm"
-              onClick={() => onOpenApkPopup({ title: "Itachi Universe Android App" })}
+              className="neo-btn-primary"
+              onClick={() =>
+                onOpenApkPopup({ title: "Itachi Universe Android App" })
+              }
             >
-              <Download size={14} /> Download APK
+              <Download size={16} /> Download Latest APK
             </button>
-          </div>
-        </div>
+          </section>
+        </>
       ) : (
-        <div>
-          {/* Library Tab — Strictly Courses Only */}
-          <div className="section-bar">
-            <span className="section-label">
-              Courses ({libraryBatches.length})
-            </span>
-            <button
-              className="btn xs ghost"
-              onClick={onReloadCatalog}
-              disabled={loadingCatalog}
-              title="Refresh courses"
-            >
-              <RefreshCw size={12} /> Refresh
-            </button>
-          </div>
-
+        /* Library Page — 16:9 Course Cards Grid */
+        <section style={{ marginTop: 18 }}>
           {catalogError && (
             <div className="error-box" style={{ marginBottom: 14 }}>
               {catalogError}
@@ -357,9 +475,9 @@ export default function HomePage({
           )}
 
           {loadingCatalog && libraryBatches.length === 0 ? (
-            <div className="grid-cards">
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="skeleton" />
+            <div className="neo-course-grid">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="skeleton" style={{ height: 220 }} />
               ))}
             </div>
           ) : libraryBatches.length === 0 ? (
@@ -371,37 +489,46 @@ export default function HomePage({
               </button>
             </div>
           ) : (
-            <div className="grid-cards">
+            <div className="neo-course-grid">
               {libraryBatches.map((b) => {
                 const title = itemName(b, `Course #${b.id}`);
                 const subjCount = (b.subjects || []).length;
                 const lecCount = countBatchLectures(b);
+                const img = thumbUrl("batch", b);
                 return (
                   <div
                     key={b.id}
-                    className="card interactive"
+                    className="neo-course-card"
                     onClick={() => nav(`/batch/${b.id}`)}
                   >
-                    <div className="card-row">
-                      <ThumbBadge kind="batch" item={b} label={title} size="md" />
-                      <div className="card-body">
-                        <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                          <span>{title}</span>
-                          {b.is_new && <span className="new-pill">NEW</span>}
+                    <div className="neo-course-thumb">
+                      {img ? (
+                        <img src={img} alt={title} loading="lazy" />
+                      ) : (
+                        <div className="neo-course-fallback">
+                          <GraduationCap size={34} />
                         </div>
-                        <div className="card-meta">
-                          <span className="meta-pill">{plural(subjCount, "folder")}</span>
-                          <span className="meta-pill">{plural(lecCount, "video")}</span>
-                        </div>
+                      )}
+                      {b.is_new && <span className="neo-thumb-badge">NEW</span>}
+                    </div>
+                    <div className="neo-course-body">
+                      <div className="neo-course-title">{title}</div>
+                      <div className="neo-course-meta">
+                        <span>{plural(subjCount, "subject")}</span>
+                        <span>•</span>
+                        <span>{plural(lecCount, "video")}</span>
                       </div>
-                      <ChevronRight size={19} style={{ color: "var(--text-3)", flexShrink: 0 }} />
+                      <div className="neo-course-cta">
+                        <span>Open Course</span>
+                        <ChevronRight size={15} />
+                      </div>
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   );
