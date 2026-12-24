@@ -1,5 +1,8 @@
+const _savedBase = localStorage.getItem("itachi_api_base") || "";
 export const API_BASE = (
-  localStorage.getItem("itachi_api_base") || "https://itachi-backend.onrender.com"
+  (!_savedBase || _savedBase.includes("itachi-backend.onrender.com"))
+    ? "https://pankaj780-itachi-tg-stream.hf.space"
+    : _savedBase
 ).replace(/\/+$/, "");
 
 export const GH_RELEASES_API =
