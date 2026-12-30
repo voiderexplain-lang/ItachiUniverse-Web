@@ -108,6 +108,7 @@ export default function CourseDetailPage() {
 
   const navStackRef = useRef(navStack);
   const folderCacheRef = useRef(new Map());
+  const treeLoadedForRef = useRef('');
   useEffect(() => { navStackRef.current = navStack; }, [navStack]);
 
   const currentNode = navStack[navStack.length - 1];
@@ -115,10 +116,34 @@ export default function CourseDetailPage() {
     ? navStack.slice(0, -1).map((n) => n.title).join(' / ')
     : 'Enrolled Batches';
 
+  const cleanLiveItems = useCallback((rawList) => {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .map(normalizeFolderItem)
+      .filter((it) => !(it.type === 'FOLDER' && String(it.title || '').trim().toLowerCase() === 'home'));
+  }, []);
+
   useEffect(() => {
     folderCacheRef.current.clear();
+    treeLoadedForRef.current = '';
+    if (source === 'live' && sessionId && courseId) {
+      try {
+        const rawSaved = localStorage.getItem(`itachi_live_tree_v1_${sessionId}_${courseId}`);
+        if (rawSaved) {
+          const parsed = JSON.parse(rawSaved);
+          if (parsed && typeof parsed === 'object') {
+            Object.entries(parsed).forEach(([pid, arr]) => {
+              const cleaned = cleanLiveItems(arr);
+              if (cleaned.length > 0) {
+                folderCacheRef.current.set(`${sessionId}:${courseId}:${pid}`, cleaned);
+              }
+            });
+          }
+        }
+      } catch {}
+    }
     setNavStack([{ id: '-1', title: courseTitle }]);
-  }, [courseId, sessionId, source]);
+  }, [courseId, sessionId, source, cleanLiveItems]);
 
   useEffect(() => {
     registerFolderBackHandler(() => {
@@ -159,17 +184,53 @@ export default function CourseDetailPage() {
       return;
     }
     if (!courseId || !sessionId) return;
-    const ck = `${sessionId}:${courseId}:${parentId}`;
+    const batchKey = `${sessionId}:${courseId}`;
+    const ck = `${batchKey}:${parentId}`;
     const cachedList = folderCacheRef.current.get(ck);
+
+    // 0ms instant hit from preloaded full tree (just like TXT /catalog batches!)
     if (!refresh && Array.isArray(cachedList) && cachedList.length > 0) {
       setItems(cachedList);
       setLoading(false);
       setError('');
-      return;
+      if (treeLoadedForRef.current === batchKey) return;
+    } else if (!cachedList || !cachedList.length) {
+      setLoading(true);
     }
-    if (!cachedList || !cachedList.length) setLoading(true);
     setError('');
+
     try {
+      // 1-shot full tree load on first open or explicit refresh so every subfolder opens in 0ms
+      if (refresh || treeLoadedForRef.current !== batchKey) {
+        const tqs = new URLSearchParams({
+          session_id: String(sessionId),
+          course_id: String(courseId),
+          fw_hint: String(fwHint || ''),
+          refresh: refresh ? 'true' : 'false'
+        });
+        const treeRes = await apiRequest(`/api/live/tree?${tqs.toString()}`);
+        const foldersObj = treeRes?.folders;
+        if (foldersObj && typeof foldersObj === 'object') {
+          const toPersist = {};
+          Object.entries(foldersObj).forEach(([pid, rawArr]) => {
+            const cleaned = cleanLiveItems(rawArr);
+            folderCacheRef.current.set(`${batchKey}:${pid}`, cleaned);
+            toPersist[pid] = cleaned;
+          });
+          treeLoadedForRef.current = batchKey;
+          try {
+            localStorage.setItem(`itachi_live_tree_v1_${sessionId}_${courseId}`, JSON.stringify(toPersist));
+          } catch {}
+          const hitAfterTree = folderCacheRef.current.get(ck);
+          if (Array.isArray(hitAfterTree) && (hitAfterTree.length > 0 || String(parentId) === '-1')) {
+            setItems(hitAfterTree);
+            setLoading(false);
+            return;
+          }
+        }
+      }
+
+      // Fallback for unextracted subfolder not yet in DB tree
       const qs = new URLSearchParams({
         session_id: String(sessionId),
         course_id: String(courseId),
@@ -178,7 +239,7 @@ export default function CourseDetailPage() {
         refresh: refresh ? 'true' : 'false'
       });
       const res = await apiRequest(`/api/live/folder?${qs.toString()}`);
-      const list = Array.isArray(res?.items) ? res.items.map(normalizeFolderItem) : [];
+      const list = cleanLiveItems(res?.items);
       if (list.length > 0) {
         folderCacheRef.current.set(ck, list);
         setItems(list);
@@ -194,7 +255,7 @@ export default function CourseDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [source, catalogBatch, courseId, sessionId, fwHint, adminLiveBatches, fetchCourses]);
+  }, [source, catalogBatch, courseId, sessionId, fwHint, adminLiveBatches, fetchCourses, cleanLiveItems]);
 
   useEffect(() => {
     loadFolder(currentNode.id, false);
