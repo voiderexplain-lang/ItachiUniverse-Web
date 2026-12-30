@@ -83,7 +83,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
 export default function CourseDetailPage() {
   const {
     params, navigate, setPdfPreview, watchedIds, recordDownload, notify,
-    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, setPremiumModalOpen, adminLiveBatches, openLiveBatch
+    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, setPremiumModalOpen, isNativeAppFlag, setNativeGateModalOpen, adminLiveBatches, openLiveBatch
   } = useApp();
 
   const source = params.source || 'live'; // live | catalog
@@ -216,6 +216,10 @@ export default function CourseDetailPage() {
   };
 
   const handlePlay = (item) => {
+    if (!isNativeAppFlag && !isAdmin && (source !== 'catalog' || !item.free)) {
+      setNativeGateModalOpen(true);
+      return;
+    }
     if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
       setPremiumModalOpen(true);
       return;
@@ -243,6 +247,10 @@ export default function CourseDetailPage() {
   );
 
   const handleOpenPdf = (item) => {
+    if (!isNativeAppFlag && !isAdmin && (source !== 'catalog' || !item.free)) {
+      setNativeGateModalOpen(true);
+      return;
+    }
     if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
       setPremiumModalOpen(true);
       return;

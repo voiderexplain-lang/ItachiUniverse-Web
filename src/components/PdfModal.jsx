@@ -8,7 +8,6 @@ import {
   ChevronDownIcon,
   CloseIcon,
   DownloadIcon,
-  ExternalLinkIcon,
   RefreshIcon
 } from './CustomIcons';
 
@@ -391,15 +390,6 @@ export default function PdfModal() {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => nativeOpenExternal(pdfUrl)}
-              className="px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition"
-              title="Open Externally"
-            >
-              <ExternalLinkIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Open</span>
-            </button>
-            <button
-              type="button"
               onClick={handleDownload}
               className="px-3 sm:px-3.5 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
             >
@@ -494,13 +484,6 @@ export default function PdfModal() {
                   className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <RefreshIcon className="w-3.5 h-3.5" /> Retry
-                </button>
-                <button
-                  type="button"
-                  onClick={() => nativeOpenExternal(pdfUrl)}
-                  className="px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-bold"
-                >
-                  Open External
                 </button>
               </div>
             </div>

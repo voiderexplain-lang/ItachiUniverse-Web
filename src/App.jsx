@@ -66,6 +66,49 @@ function PremiumRequiredModal() {
   );
 }
 
+function NativeAppRequiredModal() {
+  const { nativeGateModalOpen, setNativeGateModalOpen, apkDownloadUrl } = useApp();
+  if (!nativeGateModalOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[98] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={() => setNativeGateModalOpen(false)}
+    >
+      <div
+        className="w-full max-w-sm bg-white border border-[#EDE8E8] rounded-3xl p-6 shadow-2xl space-y-4 text-center animate-fade-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-brand-50 p-2 flex items-center justify-center">
+          <img src="/logo.png" alt="Itachi Universe" className="w-full h-full object-contain" />
+        </div>
+        <div>
+          <h3 className="text-lg font-extrabold text-slate-900">Android App Required</h3>
+          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+            Paid and institute lectures cannot be played directly in Chrome. Download the official Itachi Universe APK to watch.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => nativeOpenExternal(apkDownloadUrl)}
+            className="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm"
+          >
+            Download Latest APK
+          </button>
+          <button
+            type="button"
+            onClick={() => nativeOpenExternal('https://github.com/voiderexplain-lang/ItachiUniverse-Portal-App/releases')}
+            className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+          >
+            View All GitHub Releases
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RouterView() {
   const { route } = useApp();
   switch (route) {
@@ -112,6 +155,7 @@ function AppShell() {
           <FloatingDock />
           <PdfModal />
           <PremiumRequiredModal />
+          <NativeAppRequiredModal />
         </>
       )}
       <Toast />

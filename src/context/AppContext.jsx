@@ -7,7 +7,7 @@ import {
   setStudentToken,
   setUnauthorizedHandler
 } from '../api/client';
-import { getDeviceId, nativeToast } from '../utils/nativeBridge';
+import { getDeviceId, isNativeApp, nativeToast } from '../utils/nativeBridge';
 
 const AppContext = createContext(null);
 
@@ -62,6 +62,9 @@ export function AppProvider({ children }) {
   const [expiresAt, setExpiresAt] = useState('');
   const [appConfig, setAppConfig] = useState({});
   const [premiumModalOpen, setPremiumModalOpen] = useState(false);
+  const [nativeGateModalOpen, setNativeGateModalOpen] = useState(false);
+  const isNativeAppFlag = isNativeApp();
+  const apkDownloadUrl = 'https://github.com/voiderexplain-lang/ItachiUniverse-Portal-App/releases/latest/download/ItachiUniverse-Portal-App.apk';
   const [authGateInitialView, setAuthGateInitialView] = useState('welcome'); // welcome | key | login | admin
 
   const [catalogBatches, setCatalogBatches] = useState([]);
@@ -504,6 +507,10 @@ export function AppProvider({ children }) {
   }, [navigate]);
 
   const openLiveBatch = useCallback((batch) => {
+    if (!isNativeAppFlag && !isAdmin) {
+      setNativeGateModalOpen(true);
+      return;
+    }
     if (!isPremium && !isAdmin && batch.scope === 'admin') {
       setPremiumModalOpen(true);
       return;
@@ -574,7 +581,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         deviceId, authChecked, authenticated, isPremium, isDemo, isAdmin, expiresAt, appConfig, shopBotUrl,
-        premiumModalOpen, setPremiumModalOpen, authGateInitialView, setAuthGateInitialView,
+        isNativeAppFlag, apkDownloadUrl, nativeGateModalOpen, setNativeGateModalOpen, premiumModalOpen, setPremiumModalOpen, authGateInitialView, setAuthGateInitialView,
         enterDemoMode, openAuthGate, activateWithKey, loginWithPassword, sendLoginOtp, verifyLoginOtp, loginAsAdmin, logout,
         catalogBatches, adminLiveBatches, personalLiveBatches, announce, liveNow, upcomingLive, todayNew, feedSync, refreshFeed,
         totalBatchesCount, coursesLoading, coursesError, fetchCourses: fetchAllData,
