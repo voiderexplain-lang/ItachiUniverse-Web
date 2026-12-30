@@ -359,8 +359,12 @@ export default function AppTabPage() {
               [key]: {
                 status: 'done',
                 jobId,
+                percent: 100,
                 filename: st.filename || 'batch.txt',
-                totalLinks: st.total_links || 0
+                totalLinks: st.total_links || 0,
+                videoCount: st.video_count || 0,
+                pdfCount: st.pdf_count || 0,
+                foldersScanned: st.folders_scanned || 0
               }
             }));
             notify(`TXT ready (${st.total_links || 0} links)`);
@@ -368,13 +372,29 @@ export default function AppTabPage() {
             setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: st.error || 'Extraction failed' } }));
             notify(st.error || 'Extraction failed');
           } else {
-            setTimeout(poll, 3000);
+            setExtractStates((prev) => ({
+              ...prev,
+              [key]: {
+                status: 'running',
+                jobId,
+                phase: st?.phase || 'scanning_folders',
+                percent: Number(st?.percent || 2),
+                currentFolder: st?.current_folder || '',
+                currentItem: st?.current_item || '',
+                foldersScanned: Number(st?.folders_scanned || 0),
+                itemsDone: Number(st?.items_done || 0),
+                itemsTotal: Number(st?.items_total || 0),
+                videoCount: Number(st?.video_count || 0),
+                pdfCount: Number(st?.pdf_count || 0)
+              }
+            }));
+            setTimeout(poll, 1200);
           }
         } catch {
-          setTimeout(poll, 4000);
+          setTimeout(poll, 2200);
         }
       };
-      setTimeout(poll, 3000);
+      setTimeout(poll, 1000);
     } catch (err) {
       setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: err.message } }));
       notify(err.message || 'Extraction failed');
@@ -609,10 +629,30 @@ export default function AppTabPage() {
                               onClick={() => handleExtractBatch(b)}
                               className="flex-1 py-1.5 rounded-full bg-white border border-[#E6DDDD] text-slate-700 text-[11px] font-bold disabled:opacity-60"
                             >
-                              {ex?.status === 'running' ? 'Extracting...' : 'Extract .txt'}
+                              {ex?.status === 'running' ? `Extracting ${ex.percent || 0}%` : 'Extract .txt'}
                             </button>
                           )}
                         </div>
+                        {ex?.status === 'running' && (
+                          <div className="pt-1 space-y-1">
+                            <div className="w-full h-1.5 rounded-full bg-brand-100 overflow-hidden">
+                              <div className="h-full rounded-full bg-brand-600 transition-all duration-300" style={{ width: `${Math.min(100, Math.max(2, ex.percent || 2))}%` }} />
+                            </div>
+                            <p className="text-[10px] font-semibold text-slate-600 truncate">
+                              {ex.phase === 'extracting_links'
+                                ? `${ex.itemsDone || 0}/${ex.itemsTotal || 0} • ${ex.currentItem || ex.currentFolder || 'Extracting...'}`
+                                : `Scanning folders (${ex.foldersScanned || 0}) • ${ex.currentFolder || 'Root'}`}
+                            </p>
+                            <p className="text-[10px] font-bold text-brand-600">
+                              Videos: {ex.videoCount || 0} • PDFs: {ex.pdfCount || 0}
+                            </p>
+                          </div>
+                        )}
+                        {ex?.status === 'done' && (
+                          <p className="text-[10px] font-bold text-emerald-700">
+                            Ready • {ex.videoCount || 0} videos, {ex.pdfCount || 0} PDFs ({ex.totalLinks || 0} links)
+                          </p>
+                        )}
                       </div>
                     );
                   })

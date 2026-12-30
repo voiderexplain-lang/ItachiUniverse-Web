@@ -204,20 +204,45 @@ export default function BatchPage() {
           if (st?.status === 'done') {
             setExtractStates((prev) => ({
               ...prev,
-              [key]: { status: 'done', jobId, filename: st.filename || 'batch.txt', totalLinks: st.total_links || 0 }
+              [key]: {
+                status: 'done',
+                jobId,
+                percent: 100,
+                filename: st.filename || 'batch.txt',
+                totalLinks: st.total_links || 0,
+                videoCount: st.video_count || 0,
+                pdfCount: st.pdf_count || 0,
+                foldersScanned: st.folders_scanned || 0
+              }
             }));
             notify(`TXT ready (${st.total_links || 0} links)`);
           } else if (st?.status === 'error') {
             setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: st.error || 'Extraction failed' } }));
             notify(st.error || 'Extraction failed');
           } else {
-            setTimeout(poll, 3000);
+            setExtractStates((prev) => ({
+              ...prev,
+              [key]: {
+                status: 'running',
+                jobId,
+                phase: st?.phase || 'scanning_folders',
+                percent: Number(st?.percent || 2),
+                currentFolder: st?.current_folder || '',
+                currentItem: st?.current_item || '',
+                foldersScanned: Number(st?.folders_scanned || 0),
+                itemsDone: Number(st?.items_done || 0),
+                itemsTotal: Number(st?.items_total || 0),
+                videoCount: Number(st?.video_count || 0),
+                pdfCount: Number(st?.pdf_count || 0)
+              }
+            }));
+            setTimeout(poll, 1200);
           }
         } catch {
-          setTimeout(poll, 4000);
+          setTimeout(poll, 2200);
         }
       };
-      setTimeout(poll, 3000);
+      setTimeout(poll, 1000);
     } catch (err) {
       setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: err.message } }));
       notify(err.message || 'Extraction failed');
@@ -440,10 +465,38 @@ export default function BatchPage() {
                         onClick={() => handleExtractPersonalBatch(b)}
                         className="flex-1 py-2 rounded-full bg-white border border-[#E6DDDD] text-slate-700 text-xs font-bold disabled:opacity-60"
                       >
-                        {ex?.status === 'running' ? 'Extracting...' : 'Extract .txt'}
+                        {ex?.status === 'running' ? `Extracting ${ex.percent || 0}%` : 'Extract .txt'}
                       </button>
                     )}
                   </div>
+
+                  {ex?.status === 'running' && (
+                    <div className="rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] p-3 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span className="text-brand-600">
+                          {ex.phase === 'extracting_links' ? 'Extracting Video & PDF URLs' : 'Scanning Folders'}
+                        </span>
+                        <span className="text-slate-900">{ex.percent || 0}%</span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-brand-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-brand-600 transition-all duration-300" style={{ width: `${Math.min(100, Math.max(2, ex.percent || 2))}%` }} />
+                      </div>
+                      <p className="text-[11px] text-slate-600 truncate">
+                        {ex.phase === 'extracting_links'
+                          ? `${ex.itemsDone || 0}/${ex.itemsTotal || 0} • ${ex.currentItem || ex.currentFolder || ''}`
+                          : `Folder: ${ex.currentFolder || 'Root'} (${ex.foldersScanned || 0} scanned)`}
+                      </p>
+                      <p className="text-[10px] font-extrabold text-emerald-700">
+                        Videos: {ex.videoCount || 0} • PDFs: {ex.pdfCount || 0}
+                      </p>
+                    </div>
+                  )}
+
+                  {ex?.status === 'done' && (
+                    <p className="text-[11px] font-bold text-emerald-700 px-1">
+                      Extraction Complete • {ex.videoCount || 0} videos + {ex.pdfCount || 0} PDFs ({ex.totalLinks || 0} links)
+                    </p>
+                  )}
                 </div>
               );
             })}
