@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { COLOR_THEMES, SCREEN_SCALES, useApp } from '../context/AppContext';
 import { apiRequest } from '../api/client';
 import {
@@ -36,18 +37,20 @@ function SectionHeading({ title }) {
 }
 
 function ModalShell({ title, onClose, children }) {
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="w-full max-w-sm bg-white border border-[#EDE8E8] rounded-3xl p-5 shadow-2xl space-y-4 animate-fade-in" onClick={(e) => e.stopPropagation()}>
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
+      <div className="w-full max-w-sm bg-white border border-[#EDE8E8] rounded-3xl p-5 shadow-2xl space-y-4 animate-fade-in my-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-extrabold text-base text-slate-900">{title}</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
+          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
             <CloseIcon className="w-4 h-4" />
           </button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

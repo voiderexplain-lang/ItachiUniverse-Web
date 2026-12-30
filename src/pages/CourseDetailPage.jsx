@@ -98,6 +98,7 @@ export default function CourseDetailPage() {
   const [filter, setFilter] = useState('ALL');
 
   const navStackRef = useRef(navStack);
+  const folderCacheRef = useRef(new Map());
   useEffect(() => { navStackRef.current = navStack; }, [navStack]);
 
   const currentNode = navStack[navStack.length - 1];
@@ -106,8 +107,9 @@ export default function CourseDetailPage() {
     : 'Enrolled Batches';
 
   useEffect(() => {
+    folderCacheRef.current.clear();
     setNavStack([{ id: '-1', title: courseTitle }]);
-  }, [courseId, courseTitle, source]);
+  }, [courseId, sessionId, source]);
 
   useEffect(() => {
     registerFolderBackHandler(() => {
@@ -129,7 +131,15 @@ export default function CourseDetailPage() {
       return;
     }
     if (!courseId || !sessionId) return;
-    setLoading(true);
+    const ck = `${sessionId}:${courseId}:${parentId}`;
+    const cachedList = folderCacheRef.current.get(ck);
+    if (!refresh && Array.isArray(cachedList) && cachedList.length > 0) {
+      setItems(cachedList);
+      setLoading(false);
+      setError('');
+      return;
+    }
+    if (!cachedList || !cachedList.length) setLoading(true);
     setError('');
     try {
       const qs = new URLSearchParams({
@@ -140,10 +150,19 @@ export default function CourseDetailPage() {
         refresh: refresh ? 'true' : 'false'
       });
       const res = await apiRequest(`/api/live/folder?${qs.toString()}`);
-      const list = Array.isArray(res?.items) ? res.items : [];
-      setItems(list.map(normalizeFolderItem));
+      const list = Array.isArray(res?.items) ? res.items.map(normalizeFolderItem) : [];
+      if (list.length > 0) {
+        folderCacheRef.current.set(ck, list);
+        setItems(list);
+      } else if (Array.isArray(cachedList) && cachedList.length > 0) {
+        setItems(cachedList);
+      } else {
+        setItems([]);
+      }
     } catch (err) {
-      setError(err.message || 'Failed to load folder contents');
+      if (!cachedList || !cachedList.length) {
+        setError(err.message || 'Failed to load folder contents');
+      }
     } finally {
       setLoading(false);
     }

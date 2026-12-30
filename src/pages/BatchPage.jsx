@@ -82,6 +82,69 @@ function CatalogBatchCard({ batch, onOpen }) {
   );
 }
 
+
+function LiveBatchCard({ batch, onOpen }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const thumbSrc = batch.thumb_v
+    ? `/api/live/batch-thumb?session_id=${encodeURIComponent(String(batch.session_id))}&course_id=${encodeURIComponent(String(batch.course_id))}&v=${encodeURIComponent(batch.thumb_v)}`
+    : (batch.thumb_url || '');
+
+  return (
+    <button
+      onClick={() => onOpen(batch)}
+      className="ed-card ed-card-hover w-full rounded-[26px] p-2.5 text-left flex flex-col gap-3 active:scale-[0.99] transition"
+    >
+      <div className="w-full aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-[#5B1324] to-brand-600 relative">
+        {thumbSrc && !imgFailed ? (
+          <img
+            src={thumbSrc}
+            alt={batch.name}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full p-4 flex flex-col justify-between text-white">
+            <span className="self-start px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold truncate max-w-full">
+              {batch.institute_name}
+            </span>
+            <div className="flex items-center gap-2">
+              <InstituteBuildingIcon className="w-6 h-6 text-rose-200" />
+              <span className="text-xs font-semibold text-white/80">Live Synced Batch</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="px-1.5 pb-1 flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-2">
+          <h3 className="font-extrabold text-[15px] sm:text-base text-slate-900 leading-snug line-clamp-2">
+            {batch.name}
+          </h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {batch.is_new && (
+              <span className="px-2.5 py-1 rounded-full bg-brand-100 text-brand-700 text-[11px] font-extrabold">
+                NEW
+              </span>
+            )}
+            {Number(batch.price) > 0 && (
+              <span className="px-2.5 py-1 rounded-full bg-brand-100 text-brand-700 text-[11px] font-extrabold">
+                ₹{batch.price}
+              </span>
+            )}
+            <span className="px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold truncate max-w-[180px]">
+              {batch.institute_name}
+            </span>
+          </div>
+        </div>
+        <span className="w-10 h-10 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <ChevronRightIcon className="w-5 h-5" />
+        </span>
+      </div>
+    </button>
+  );
+}
+
 export default function BatchPage() {
   const {
     catalogBatches,
@@ -170,32 +233,7 @@ export default function BatchPage() {
             ))}
 
             {filteredAdminLive.map((b) => (
-              <button
-                key={`adm-${b.session_id}-${b.course_id}`}
-                onClick={() => openLiveBatch(b)}
-                className="ed-card ed-card-hover w-full rounded-[26px] p-2.5 text-left flex flex-col gap-3 active:scale-[0.99] transition"
-              >
-                <div className="w-full aspect-video rounded-2xl bg-gradient-to-br from-slate-900 via-[#5B1324] to-brand-600 p-4 flex flex-col justify-between text-white">
-                  <span className="self-start px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold truncate max-w-full">
-                    {b.institute_name}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <InstituteBuildingIcon className="w-6 h-6 text-rose-200" />
-                    <span className="text-xs font-semibold text-white/80">Live Synced Batch</span>
-                  </div>
-                </div>
-                <div className="px-1.5 pb-1 flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <h3 className="font-extrabold text-[15px] text-slate-900 leading-snug line-clamp-2">{b.name}</h3>
-                    <span className="inline-block px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold">
-                      {b.institute_name}
-                    </span>
-                  </div>
-                  <span className="w-10 h-10 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                    <ChevronRightIcon className="w-5 h-5" />
-                  </span>
-                </div>
-              </button>
+              <LiveBatchCard key={`adm-${b.session_id}-${b.course_id}`} batch={b} onOpen={openLiveBatch} />
             ))}
           </div>
         ) : (
