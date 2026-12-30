@@ -18,6 +18,7 @@ export default function HomePage() {
     adminLiveBatches,
     personalLiveBatches,
     totalBatchesCount,
+    enrolledBatchesCount,
     coursesLoading,
     announce,
     liveNow,
@@ -51,21 +52,23 @@ export default function HomePage() {
     return out.slice(0, 8);
   }, [query, catalogBatches, adminLiveBatches, personalLiveBatches, openCatalogBatch, openLiveBatch]);
 
-  const liveCountText = coursesLoading ? 'Loading...' : `${totalBatchesCount} ${totalBatchesCount === 1 ? 'Batch' : 'Batches'}`;
+  const enrolledCountText = coursesLoading ? 'Loading...' : `${enrolledBatchesCount} ${enrolledBatchesCount === 1 ? 'Batch' : 'Batches'}`;
 
   const exploreCards = [
     {
       title: 'Paid Courses',
       sub: coursesLoading ? 'Loading...' : `Explore • ${totalBatchesCount}`,
       route: 'batch',
+      routeParams: { viewMode: 'all' },
       Icon: PaidCoursesIcon,
       boxClass: 'bg-rose-50 text-brand-600',
       pillClass: 'bg-rose-50 text-brand-700'
     },
     {
       title: 'Enrolled Batches',
-      sub: liveCountText,
+      sub: enrolledCountText,
       route: 'batch',
+      routeParams: { viewMode: 'enrolled' },
       Icon: EnrolledBatchesIcon,
       boxClass: 'bg-red-50 text-brand-600',
       pillClass: 'bg-emerald-50 text-emerald-700'
@@ -185,16 +188,16 @@ export default function HomePage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-extrabold text-base text-slate-900">Explore</h2>
-          <button onClick={() => navigate('batch')} className="text-xs font-bold text-brand-600 hover:underline">
+          <button onClick={() => navigate('batch', { viewMode: 'all' })} className="text-xs font-bold text-brand-600 hover:underline">
             See All
           </button>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
-          {exploreCards.map(({ title, sub, route, Icon, boxClass, pillClass }) => (
+          {exploreCards.map(({ title, sub, route, routeParams, Icon, boxClass, pillClass }) => (
             <button
               key={title}
-              onClick={() => navigate(route)}
+              onClick={() => navigate(route, routeParams || {})}
               className="aspect-square rounded-3xl bg-white border border-slate-200/80 p-4 flex flex-col justify-between text-left shadow-sm hover:shadow-md hover:border-brand-200 hover:-translate-y-0.5 active:scale-[0.98] transition-all"
             >
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${boxClass}`}>

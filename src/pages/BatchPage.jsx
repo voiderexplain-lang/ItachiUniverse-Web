@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   ChevronRightIcon,
@@ -21,7 +21,7 @@ function countCatalogBatchStats(b) {
   return { folders: subjects.length, files };
 }
 
-function CatalogBatchCard({ batch, onOpen }) {
+function CatalogBatchCard({ batch, unlocked, onOpen }) {
   const [imgFailed, setImgFailed] = useState(false);
   const { folders, files } = useMemo(() => countCatalogBatchStats(batch), [batch]);
   const thumbSrc = batch.thumb_v ? `/thumb/batch/${batch.id}?v=${encodeURIComponent(batch.thumb_v)}` : '';
@@ -31,7 +31,6 @@ function CatalogBatchCard({ batch, onOpen }) {
       onClick={() => onOpen(batch)}
       className="ed-card ed-card-hover w-full rounded-[26px] p-2.5 text-left flex flex-col gap-3 active:scale-[0.99] transition"
     >
-      {/* 16:9 Course Thumbnail Banner */}
       <div className="w-full aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-[#2B0E17] via-[#7A1629] to-brand-600 relative">
         {thumbSrc && !imgFailed ? (
           <img
@@ -47,9 +46,13 @@ function CatalogBatchCard({ batch, onOpen }) {
             <p className="font-bold text-xs line-clamp-2 opacity-90">{batch.name}</p>
           </div>
         )}
+        <span className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shadow-sm ${
+          unlocked ? 'bg-emerald-600 text-white' : 'bg-slate-900/80 text-white'
+        }`}>
+          {unlocked ? 'ENROLLED' : 'LOCKED'}
+        </span>
       </div>
 
-      {/* Title + Pills + Crimson Arrow Circle (Exact Old App Style) */}
       <div className="px-1.5 pb-1 flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2.5">
           <h3 className="font-extrabold text-[15px] sm:text-base text-slate-900 leading-snug line-clamp-2">
@@ -81,7 +84,6 @@ function CatalogBatchCard({ batch, onOpen }) {
     </button>
   );
 }
-
 
 function LiveBatchCard({ batch, onOpen }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -147,31 +149,54 @@ function LiveBatchCard({ batch, onOpen }) {
 
 export default function BatchPage() {
   const {
+    params,
     catalogBatches,
     adminLiveBatches,
     personalLiveBatches,
+    isAdmin,
+    isPremium,
+    allBatchesAllowed,
+    hasBatchAccess,
     coursesLoading,
     coursesError,
     fetchCourses,
     openCatalogBatch,
     openLiveBatch,
+    openAuthGate,
     navigate
   } = useApp();
 
+  const [viewMode, setViewMode] = useState(params?.viewMode === 'all' ? 'all' : 'enrolled');
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
 
-  const courseCatalog = useMemo(
+  useEffect(() => {
+    if (params?.viewMode === 'all' || params?.viewMode === 'enrolled') {
+      setViewMode(params.viewMode);
+    }
+  }, [params?.viewMode]);
+
+  const allCourseCatalog = useMemo(
     () => catalogBatches
       .filter((b) => (!b.category || b.category === 'courses') && !String(b.name || '').startsWith('__direct__'))
       .filter((b) => !q || String(b.name || '').toLowerCase().includes(q)),
     [catalogBatches, q]
   );
 
-  const filteredAdminLive = useMemo(
-    () => adminLiveBatches.filter((b) => (!b.parent_batch_id || Number(b.parent_batch_id) <= 0) && (!q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q))),
-    [adminLiveBatches, q]
+  const visibleCatalog = useMemo(
+    () => (viewMode === 'enrolled' ? allCourseCatalog.filter((b) => hasBatchAccess(b.id)) : allCourseCatalog),
+    [allCourseCatalog, viewMode, hasBatchAccess]
   );
+
+  const filteredAdminLive = useMemo(() => {
+    const topLevel = adminLiveBatches.filter(
+      (b) => (!b.parent_batch_id || Number(b.parent_batch_id) <= 0) && (!q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q))
+    );
+    if (viewMode === 'enrolled' && !isAdmin && !(isPremium && allBatchesAllowed)) {
+      return [];
+    }
+    return topLevel;
+  }, [adminLiveBatches, q, viewMode, isAdmin, isPremium, allBatchesAllowed]);
 
   const filteredPersonal = useMemo(
     () => personalLiveBatches.filter((b) => !q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q)),
@@ -182,9 +207,11 @@ export default function BatchPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Courses</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+            {viewMode === 'enrolled' ? 'Enrolled Batches' : 'Paid Courses'}
+          </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            {courseCatalog.length + filteredAdminLive.length} batches
+            {visibleCatalog.length + filteredAdminLive.length} {viewMode === 'enrolled' ? 'assigned' : 'total'} batches
             {filteredPersonal.length > 0 ? ` • ${filteredPersonal.length} private` : ''}
           </p>
         </div>
@@ -198,13 +225,31 @@ export default function BatchPage() {
         </button>
       </div>
 
-      {/* Search in Courses */}
+      {/* Enrolled vs All Courses Switcher */}
+      <div className="grid grid-cols-2 gap-1 bg-[#F2ECEC] p-1 rounded-full border border-[#E6DDDD] text-xs font-bold">
+        <button
+          type="button"
+          onClick={() => setViewMode('enrolled')}
+          className={`py-2 rounded-full transition ${viewMode === 'enrolled' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'}`}
+        >
+          Enrolled Batches
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('all')}
+          className={`py-2 rounded-full transition ${viewMode === 'all' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'}`}
+        >
+          All Courses
+        </button>
+      </div>
+
+      {/* Search */}
       <div className="bg-white border border-[#DCD4D4] rounded-full px-4 py-2.5 flex items-center gap-3 focus-within:border-brand-600 transition">
         <SearchIcon className="w-4 h-4 text-slate-500 shrink-0" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search in Courses"
+          placeholder={viewMode === 'enrolled' ? 'Search your enrolled batches' : 'Search in Courses'}
           className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
         />
         {query && (
@@ -220,16 +265,21 @@ export default function BatchPage() {
         </div>
       )}
 
-      {/* Portal Catalog Courses + Admin Live Batches */}
+      {/* Main Grid */}
       <section className="space-y-4">
-        {coursesLoading && !courseCatalog.length && !filteredAdminLive.length ? (
+        {coursesLoading && !visibleCatalog.length && !filteredAdminLive.length ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[1, 2, 3].map((n) => <div key={n} className="h-64 rounded-3xl skeleton" />)}
           </div>
-        ) : (courseCatalog.length > 0 || filteredAdminLive.length > 0) ? (
+        ) : (visibleCatalog.length > 0 || filteredAdminLive.length > 0) ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {courseCatalog.map((b) => (
-              <CatalogBatchCard key={`cat-${b.id}`} batch={b} onOpen={openCatalogBatch} />
+            {visibleCatalog.map((b) => (
+              <CatalogBatchCard
+                key={`cat-${b.id}`}
+                batch={b}
+                unlocked={hasBatchAccess(b.id)}
+                onOpen={openCatalogBatch}
+              />
             ))}
 
             {filteredAdminLive.map((b) => (
@@ -241,11 +291,31 @@ export default function BatchPage() {
             <div className="w-12 h-12 mx-auto rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
               <EnrolledBatchesIcon className="w-6 h-6" />
             </div>
-            <p className="font-bold text-sm text-slate-900">No batches found</p>
-            <p className="text-xs text-slate-500">Connect your institute from the Institutes tab or try another search.</p>
-            <button onClick={() => navigate('app')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">
-              Open Institutes
-            </button>
+            <p className="font-bold text-sm text-slate-900">
+              {viewMode === 'enrolled' ? 'No enrolled batches yet' : 'No batches found'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {viewMode === 'enrolled'
+                ? 'Only batches assigned to your premium key appear here. Browse All Courses or activate your key.'
+                : 'Connect your institute from the Institutes tab or try another search.'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {viewMode === 'enrolled' && (
+                <button onClick={() => setViewMode('all')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">
+                  Browse All Courses
+                </button>
+              )}
+              {!isPremium && !isAdmin && (
+                <button onClick={() => openAuthGate('key')} className="px-4 py-2 rounded-full bg-brand-50 text-brand-700 text-xs font-bold">
+                  Enter Premium Key
+                </button>
+              )}
+              {viewMode !== 'enrolled' && (
+                <button onClick={() => navigate('app')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">
+                  Open Institutes
+                </button>
+              )}
+            </div>
           </div>
         )}
       </section>

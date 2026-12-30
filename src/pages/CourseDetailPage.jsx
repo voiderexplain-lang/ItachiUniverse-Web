@@ -83,7 +83,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
 export default function CourseDetailPage() {
   const {
     params, navigate, setPdfPreview, watchedIds, recordDownload, notify,
-    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, setPremiumModalOpen, isNativeAppFlag, setNativeGateModalOpen, adminLiveBatches, openLiveBatch
+    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, hasBatchAccess, setPremiumModalOpen, isNativeAppFlag, setNativeGateModalOpen, adminLiveBatches, openLiveBatch
   } = useApp();
 
   const source = params.source || 'live'; // live | catalog
@@ -92,6 +92,7 @@ export default function CourseDetailPage() {
   const courseTitle = params.courseTitle || 'Course';
   const fwHint = params.fwHint ?? '1';
   const catalogBatch = params.catalogBatch || null;
+  const canAccessCurrentBatch = source === 'catalog' ? hasBatchAccess(catalogBatch?.id ?? courseId) : (isPremium || isAdmin);
 
   const [navStack, setNavStack] = useState([{ id: '-1', title: courseTitle }]);
   const [items, setItems] = useState([]);
@@ -220,7 +221,7 @@ export default function CourseDetailPage() {
       setNativeGateModalOpen(true);
       return;
     }
-    if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
+    if (source === 'catalog' && !item.free && !canAccessCurrentBatch) {
       setPremiumModalOpen(true);
       return;
     }
@@ -251,7 +252,7 @@ export default function CourseDetailPage() {
       setNativeGateModalOpen(true);
       return;
     }
-    if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
+    if (source === 'catalog' && !item.free && !canAccessCurrentBatch) {
       setPremiumModalOpen(true);
       return;
     }
@@ -268,7 +269,7 @@ export default function CourseDetailPage() {
   };
 
   const handleDownloadPdf = (item) => {
-    if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
+    if (source === 'catalog' && !item.free && !canAccessCurrentBatch) {
       setPremiumModalOpen(true);
       return;
     }
@@ -342,7 +343,7 @@ export default function CourseDetailPage() {
               return (
                 <button
                   key={`lb-${item.id}`}
-                  onClick={() => openLiveBatch(item._liveBatch)}
+                  onClick={() => { if (source === 'catalog' && !canAccessCurrentBatch) { setPremiumModalOpen(true); return; } openLiveBatch(item._liveBatch); }}
                   className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left border-brand-200"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">

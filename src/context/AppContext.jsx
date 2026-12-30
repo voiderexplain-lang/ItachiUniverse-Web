@@ -68,6 +68,8 @@ export function AppProvider({ children }) {
   const [authGateInitialView, setAuthGateInitialView] = useState('welcome'); // welcome | key | login | admin
 
   const [catalogBatches, setCatalogBatches] = useState([]);
+  const [allowedBatchIds, setAllowedBatchIds] = useState([]);
+  const [allBatchesAllowed, setAllBatchesAllowed] = useState(false);
   const [adminLiveBatches, setAdminLiveBatches] = useState([]);
   const [personalLiveBatches, setPersonalLiveBatches] = useState([]);
   const [announce, setAnnounce] = useState({ text: '', link: '' });
@@ -272,14 +274,15 @@ export function AppProvider({ children }) {
     try {
       const calls = [
         apiRequest('/catalog', { skipAuthTrigger: true }),
-        apiRequest('/announce', { skipAuthTrigger: true })
+        apiRequest('/announce', { skipAuthTrigger: true }),
+        apiRequest('/api/user/access', { skipAuthTrigger: true })
       ];
       if (!inDemo) {
         calls.push(apiRequest(`/api/batches/live?refresh=${refresh ? 'true' : 'false'}`, { skipAuthTrigger: true }));
         calls.push(apiRequest('/api/live/feed', { skipAuthTrigger: true }));
       }
       const results = await Promise.allSettled(calls);
-      const [catRes, annRes, liveRes, feedRes] = results;
+      const [catRes, annRes, accessRes, liveRes, feedRes] = results;
 
       if (catRes.status === 'fulfilled' && Array.isArray(catRes.value?.batches)) {
         setCatalogBatches(catRes.value.batches);
@@ -287,6 +290,13 @@ export function AppProvider({ children }) {
       }
       if (annRes.status === 'fulfilled' && annRes.value) {
         setAnnounce({ text: annRes.value.text || '', link: annRes.value.link || '' });
+      }
+      if (accessRes && accessRes.status === 'fulfilled' && accessRes.value) {
+        setAllowedBatchIds(Array.isArray(accessRes.value.allowed_batch_ids) ? accessRes.value.allowed_batch_ids.map(Number) : []);
+        setAllBatchesAllowed(Boolean(accessRes.value.all_batches));
+      } else if (inDemo) {
+        setAllowedBatchIds([]);
+        setAllBatchesAllowed(false);
       }
       if (liveRes && liveRes.status === 'fulfilled' && liveRes.value) {
         setAdminLiveBatches(Array.isArray(liveRes.value.admin_batches) ? liveRes.value.admin_batches : []);
@@ -478,6 +488,8 @@ export function AppProvider({ children }) {
     setAuthenticated(false);
     setAuthGateInitialView('welcome');
     setCatalogBatches([]);
+    setAllowedBatchIds([]);
+    setAllBatchesAllowed(false);
     setAdminLiveBatches([]);
     setPersonalLiveBatches([]);
     setLiveNow([]);
@@ -575,7 +587,20 @@ export function AppProvider({ children }) {
     return raw ? `https://t.me/${raw}` : 'https://t.me/ItachiUniverseBot';
   })();
 
-  const totalBatchesCount = catalogBatches.filter((b) => !b.category || b.category === 'courses').length + adminLiveBatches.length + personalLiveBatches.length;
+  const hasBatchAccess = useCallback((batchId) => {
+    if (isAdmin) return true;
+    if (!isPremium) return false;
+    if (allBatchesAllowed) return true;
+    return allowedBatchIds.includes(Number(batchId));
+  }, [isAdmin, isPremium, allBatchesAllowed, allowedBatchIds]);
+
+  const topLevelAdminLive = adminLiveBatches.filter((b) => !b.parent_batch_id || Number(b.parent_batch_id) <= 0);
+  const courseCatalogAll = catalogBatches.filter((b) => (!b.category || b.category === 'courses') && !String(b.name || '').startsWith('__direct__'));
+  const totalBatchesCount = courseCatalogAll.length + topLevelAdminLive.length + personalLiveBatches.length;
+  const enrolledBatchesCount =
+    courseCatalogAll.filter((b) => hasBatchAccess(b.id)).length +
+    ((isAdmin || (isPremium && allBatchesAllowed)) ? topLevelAdminLive.length : 0) +
+    personalLiveBatches.length;
 
   return (
     <AppContext.Provider
@@ -584,7 +609,7 @@ export function AppProvider({ children }) {
         isNativeAppFlag, apkDownloadUrl, nativeGateModalOpen, setNativeGateModalOpen, premiumModalOpen, setPremiumModalOpen, authGateInitialView, setAuthGateInitialView,
         enterDemoMode, openAuthGate, activateWithKey, loginWithPassword, sendLoginOtp, verifyLoginOtp, loginAsAdmin, logout,
         catalogBatches, adminLiveBatches, personalLiveBatches, announce, liveNow, upcomingLive, todayNew, feedSync, refreshFeed,
-        totalBatchesCount, coursesLoading, coursesError, fetchCourses: fetchAllData,
+        allowedBatchIds, allBatchesAllowed, hasBatchAccess, enrolledBatchesCount, totalBatchesCount, coursesLoading, coursesError, fetchCourses: fetchAllData,
         route, params, navigate, openCatalogBatch, openLiveBatch,
         showSplash, setShowSplash,
         pdfPreview, setPdfPreview, toast, notify,
