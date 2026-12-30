@@ -375,8 +375,22 @@ export function AppProvider({ children }) {
             if (active) setAuthChecked(true);
             return;
           }
-        } catch {}
-        setStudentToken('');
+          setStudentToken('');
+        } catch (err) {
+          if (!active) return;
+          // Only log out if the backend explicitly rejected the key (401/403).
+          // Never wipe Premium during a temporary Space restart / 5xx / network blip!
+          if (err?.status === 401 || err?.status === 403) {
+            setStudentToken('');
+          } else {
+            setIsPremium(true);
+            setIsDemo(false);
+            setAuthenticated(true);
+            await fetchAllData(false, false);
+            if (active) setAuthChecked(true);
+            return;
+          }
+        }
       }
 
       if (savedDemo) {
