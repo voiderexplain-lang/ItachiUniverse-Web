@@ -3,7 +3,6 @@ import { useApp } from '../context/AppContext';
 import {
   BackArrowIcon,
   LiveStreamIcon,
-  PdfDocIcon,
   RefreshIcon,
   VideoPlayIcon
 } from '../components/CustomIcons';
@@ -14,7 +13,6 @@ export default function LivePage() {
     adminLiveBatches,
     liveNow,
     upcomingLive,
-    todayNew,
     feedSync,
     refreshFeed,
     navigate,
@@ -60,19 +58,9 @@ export default function LivePage() {
       setNativeGateModalOpen(true);
       return;
     }
-    if (String(item.type || '').toUpperCase() === 'PDF') {
-      setPdfPreview({
-        source: 'live',
-        sessionId: item.session_id,
-        courseId: item.course_id,
-        itemId: item.item_id,
-        title: item.title,
-        folderWise: item.folder_wise
-      });
-      return;
-    }
     navigate('lesson', {
       source: 'live',
+      batchScope: item.scope || 'admin',
       sessionId: item.session_id,
       courseId: item.course_id,
       courseTitle: item.course_name || item.institute_name || 'Live Class',
@@ -115,7 +103,6 @@ export default function LivePage() {
     liveNow.length > 0 ||
     upcomingLive.length > 0 ||
     directLiveLectures.length > 0 ||
-    todayNew.length > 0 ||
     liveBatches.length > 0 ||
     liveInstituteBatches.length > 0;
 
@@ -129,7 +116,7 @@ export default function LivePage() {
           <div className="min-w-0">
             <h1 className="text-xl font-extrabold text-slate-900">Live &amp; Scheduled</h1>
             <p className="text-xs text-slate-500 truncate">
-              {feedSync?.last_live_sync_at ? `Auto-synced • ${feedSync.last_live_sync_at}` : 'Live streams, scheduled classes & today updates'}
+              {feedSync?.last_live_sync_at ? `Auto-synced • ${feedSync.last_live_sync_at}` : 'Live streams & scheduled classes only'}
             </p>
           </div>
         </div>
@@ -233,39 +220,6 @@ export default function LivePage() {
         </section>
       )}
 
-      {todayNew.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-extrabold text-sm text-slate-900">Today&apos;s New Lectures &amp; Notes ({todayNew.length})</h2>
-          <div className="space-y-2.5">
-            {todayNew.map((item) => {
-              const isPdf = String(item.type || '').toUpperCase() === 'PDF';
-              return (
-                <button
-                  key={item.item_key}
-                  onClick={() => openFeedItem(item)}
-                  className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${isPdf ? 'bg-amber-50 text-amber-600' : 'bg-rose-50 text-brand-600'}`}>
-                      {isPdf ? <PdfDocIcon className="w-5 h-5" /> : <VideoPlayIcon className="w-4 h-4" />}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm text-slate-900 truncate">{item.title}</p>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {item.institute_name}{item.course_name ? ` • ${item.course_name}` : ''}{item.folder_path ? ` • ${item.folder_path}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold shrink-0">
-                    {isPdf ? 'Open PDF' : 'Watch'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       {(liveBatches.length > 0 || liveInstituteBatches.length > 0) && (
         <section className="space-y-3">
           <h2 className="font-extrabold text-sm text-slate-900">Live Batches ({liveBatches.length + liveInstituteBatches.length})</h2>
@@ -302,8 +256,11 @@ export default function LivePage() {
       {!hasAny && (
         <div className="ed-card rounded-3xl p-8 text-center space-y-2.5">
           <p className="font-bold text-sm text-slate-900">No live or scheduled classes right now</p>
-          <p className="text-xs text-slate-500">Auto-sync checks for scheduled &amp; live classes automatically. Explore recorded lectures in your Courses.</p>
-          <button onClick={() => navigate('batch')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">Open Courses</button>
+          <p className="text-xs text-slate-500">Only active live streams and scheduled classes appear here. Newly uploaded lectures are shown in Notices.</p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button onClick={() => navigate('notices')} className="px-4 py-2 rounded-full bg-brand-50 text-brand-700 text-xs font-bold">View Notices</button>
+            <button onClick={() => navigate('batch')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">Open Courses</button>
+          </div>
         </div>
       )}
     </div>

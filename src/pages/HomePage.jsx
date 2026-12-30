@@ -22,6 +22,7 @@ export default function HomePage() {
     coursesLoading,
     announce,
     liveNow,
+    upcomingLive,
     todayNew,
     navigate,
     openCatalogBatch,
@@ -78,7 +79,7 @@ export default function HomePage() {
     },
     {
       title: 'Live',
-      sub: liveNow.length > 0 ? `${liveNow.length} Live Now` : (todayNew.length > 0 ? `${todayNew.length} New Today` : 'Live Classes'),
+      sub: liveNow.length > 0 ? `${liveNow.length} Live Now` : (upcomingLive.length > 0 ? `${upcomingLive.length} Scheduled` : 'Live Classes'),
       route: 'live',
       Icon: LiveStreamIcon,
       boxClass: 'bg-orange-50 text-orange-600',
@@ -102,7 +103,7 @@ export default function HomePage() {
     },
     {
       title: 'Notice',
-      sub: announce?.text ? 'New Update' : 'Updates',
+      sub: todayNew.length > 0 ? `${todayNew.length} New Updates` : (announce?.text ? 'New Update' : 'Updates'),
       route: 'notices',
       Icon: NoticeBellIcon,
       boxClass: 'bg-sky-50 text-sky-600',
@@ -217,19 +218,19 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Live Now / Today's New Auto-Synced Strip */}
-      {(liveNow.length > 0 || todayNew.length > 0) && (
+      {/* Live Now & Scheduled Auto-Synced Strip (New uploads moved to Notices) */}
+      {(liveNow.length > 0 || upcomingLive.length > 0) && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-extrabold text-base text-slate-900">
-              {liveNow.length > 0 ? `Live & Today (${liveNow.length + todayNew.length})` : `Today's New Uploads (${todayNew.length})`}
+              {liveNow.length > 0 ? `Live Right Now (${liveNow.length})` : `Scheduled Live Classes (${upcomingLive.length})`}
             </h2>
             <button onClick={() => navigate('live')} className="text-xs font-bold text-brand-600 hover:underline">
               View All
             </button>
           </div>
           <div className="space-y-2">
-            {[...liveNow, ...todayNew].slice(0, 4).map((item) => {
+            {[...liveNow, ...upcomingLive].slice(0, 4).map((item) => {
               const isPdf = String(item.type || '').toUpperCase() === 'PDF';
               return (
                 <button
