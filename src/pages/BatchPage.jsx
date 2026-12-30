@@ -194,7 +194,7 @@ export default function BatchPage() {
 
   const filteredAdminLive = useMemo(() => {
     const topLevel = adminLiveBatches.filter(
-      (b) => (!b.parent_batch_id || Number(b.parent_batch_id) <= 0) && (!q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q))
+      (b) => (!(Array.isArray(b.parent_batch_ids) && b.parent_batch_ids.length > 0) && (!b.parent_batch_id || Number(b.parent_batch_id) <= 0)) && (!q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q))
     );
     if (viewMode === 'enrolled' && !isAdmin && !(isPremium && allBatchesAllowed)) {
       return [];

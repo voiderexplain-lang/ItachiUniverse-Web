@@ -139,7 +139,7 @@ export default function CourseDetailPage() {
       const baseItems = buildCatalogTreeItems(catalogBatch, navStackRef.current.slice(1));
       if (navStackRef.current.length === 1 && catalogBatch?.id) {
         const linked = (adminLiveBatches || [])
-          .filter((lb) => Number(lb.parent_batch_id) === Number(catalogBatch.id))
+          .filter((lb) => (Array.isArray(lb.parent_batch_ids) && lb.parent_batch_ids.map(Number).includes(Number(catalogBatch.id))) || Number(lb.parent_batch_id) === Number(catalogBatch.id))
           .map((lb) => ({
             id: `livebatch:${lb.session_id}:${lb.course_id}`,
             title: lb.name,

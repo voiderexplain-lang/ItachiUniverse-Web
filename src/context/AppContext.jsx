@@ -774,7 +774,7 @@ export function AppProvider({ children }) {
     return allowedBatchIds.includes(Number(batchId));
   }, [isAdmin, isPremium, allBatchesAllowed, allowedBatchIds]);
 
-  const topLevelAdminLive = adminLiveBatches.filter((b) => !b.parent_batch_id || Number(b.parent_batch_id) <= 0);
+  const topLevelAdminLive = adminLiveBatches.filter((b) => !(Array.isArray(b.parent_batch_ids) && b.parent_batch_ids.length > 0) && (!b.parent_batch_id || Number(b.parent_batch_id) <= 0));
   const courseCatalogAll = catalogBatches.filter((b) => (!b.category || b.category === 'courses') && !String(b.name || '').startsWith('__direct__'));
   const totalBatchesCount = courseCatalogAll.length + topLevelAdminLive.length + personalLiveBatches.length;
   const enrolledBatchesCount =
