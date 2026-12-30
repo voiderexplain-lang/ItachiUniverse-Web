@@ -212,17 +212,23 @@ export default function CourseDetailPage() {
         const foldersObj = treeRes?.folders;
         if (foldersObj && typeof foldersObj === 'object') {
           const toPersist = {};
+          let hasAnyItems = false;
           Object.entries(foldersObj).forEach(([pid, rawArr]) => {
             const cleaned = cleanLiveItems(rawArr);
-            folderCacheRef.current.set(`${batchKey}:${pid}`, cleaned);
-            toPersist[pid] = cleaned;
+            if (cleaned.length > 0) {
+              folderCacheRef.current.set(`${batchKey}:${pid}`, cleaned);
+              toPersist[pid] = cleaned;
+              hasAnyItems = true;
+            }
           });
-          treeLoadedForRef.current = batchKey;
-          try {
-            localStorage.setItem(`itachi_live_tree_v1_${sessionId}_${courseId}`, JSON.stringify(toPersist));
-          } catch {}
+          if (hasAnyItems) {
+            treeLoadedForRef.current = batchKey;
+            try {
+              localStorage.setItem(`itachi_live_tree_v1_${sessionId}_${courseId}`, JSON.stringify(toPersist));
+            } catch {}
+          }
           const hitAfterTree = folderCacheRef.current.get(ck);
-          if (Array.isArray(hitAfterTree) && (hitAfterTree.length > 0 || String(parentId) === '-1')) {
+          if (Array.isArray(hitAfterTree) && hitAfterTree.length > 0) {
             setItems(hitAfterTree);
             setLoading(false);
             return;
@@ -239,7 +245,18 @@ export default function CourseDetailPage() {
         refresh: refresh ? 'true' : 'false'
       });
       const res = await apiRequest(`/api/live/folder?${qs.toString()}`);
-      const list = cleanLiveItems(res?.items);
+      let list = cleanLiveItems(res?.items);
+      if (list.length === 0 && String(parentId) === '-1' && String(fwHint) !== '0') {
+        const qs0 = new URLSearchParams({
+          session_id: String(sessionId),
+          course_id: String(courseId),
+          parent_id: '-1',
+          fw_hint: '0',
+          refresh: refresh ? 'true' : 'false'
+        });
+        const res0 = await apiRequest(`/api/live/folder?${qs0.toString()}`);
+        list = cleanLiveItems(res0?.items);
+      }
       if (list.length > 0) {
         folderCacheRef.current.set(ck, list);
         setItems(list);
