@@ -45,6 +45,30 @@
       "destination": "https://pankaj780-itachi-tg-stream.hf.space/web/:path*"
     },
     {
+      "source": "/otp/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/otp/:path*"
+    },
+    {
+      "source": "/forgot/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/forgot/:path*"
+    },
+    {
+      "source": "/account/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/account/:path*"
+    },
+    {
+      "source": "/lectures/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/lectures/:path*"
+    },
+    {
+      "source": "/password",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/password"
+    },
+    {
+      "source": "/about",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/about"
+    },
+    {
       "source": "/catalog",
       "destination": "https://pankaj780-itachi-tg-stream.hf.space/catalog"
     },

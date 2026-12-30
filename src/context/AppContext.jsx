@@ -11,6 +11,38 @@ import { getDeviceId, nativeToast } from '../utils/nativeBridge';
 
 const AppContext = createContext(null);
 
+export const COLOR_THEMES = {
+  'Crimson Red': {
+    50: '255 241 242', 100: '255 228 230', 200: '254 205 211',
+    500: '225 29 72', 600: '200 30 58', 700: '163 22 46'
+  },
+  'Royal Blue': {
+    50: '239 246 255', 100: '219 234 254', 200: '191 219 254',
+    500: '59 130 246', 600: '37 99 235', 700: '29 78 216'
+  },
+  'Emerald Green': {
+    50: '236 253 245', 100: '209 250 229', 200: '167 243 208',
+    500: '16 185 129', 600: '5 150 105', 700: '4 120 87'
+  },
+  'Deep Purple': {
+    50: '245 243 255', 100: '237 233 254', 200: '221 214 254',
+    500: '139 92 246', 600: '124 58 237', 700: '109 40 217'
+  },
+  'Sunset Orange': {
+    50: '255 247 237', 100: '255 237 213', 200: '254 215 170',
+    500: '249 115 22', 600: '234 88 12', 700: '194 65 12'
+  }
+};
+
+export const SCREEN_SCALES = {
+  'Compact (90%)': '14.4px',
+  'Default (100%)': '16px',
+  'Large (110%)': '17.6px',
+  'Extra Large (120%)': '19.2px'
+};
+
+const DEMO_STORAGE = 'itachi_demo_mode';
+
 function readStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -24,10 +56,14 @@ export function AppProvider({ children }) {
   const [deviceId] = useState(getDeviceId);
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
   const [isAdmin, setIsAdmin] = useState(() => Boolean(getAdminToken()));
   const [expiresAt, setExpiresAt] = useState('');
+  const [appConfig, setAppConfig] = useState({});
+  const [premiumModalOpen, setPremiumModalOpen] = useState(false);
+  const [authGateInitialView, setAuthGateInitialView] = useState('welcome'); // welcome | key | login | admin
 
-  // Unified data from /catalog, /api/batches/live, /announce
   const [catalogBatches, setCatalogBatches] = useState([]);
   const [adminLiveBatches, setAdminLiveBatches] = useState([]);
   const [personalLiveBatches, setPersonalLiveBatches] = useState([]);
@@ -38,27 +74,39 @@ export function AppProvider({ children }) {
   const [coursesLoading, setCoursesLoading] = useState(false);
   const [coursesError, setCoursesError] = useState('');
 
-  const [route, setRoute] = useState('home'); // home | batch | app | setting | course | lesson | live | tests | notes | syllabus | notices | admin
+  const [route, setRoute] = useState('home');
   const [params, setParams] = useState({});
   const [showSplash, setShowSplash] = useState(true);
   const [pdfPreview, setPdfPreviewState] = useState(null);
   const [toast, setToast] = useState('');
 
-  // Persisted study & app preferences
   const [watchedIds, setWatchedIds] = useState(() => readStorage('itachi_watched_ids', []));
   const [playbackPositions, setPlaybackPositions] = useState(() => readStorage('itachi_playback_positions', {}));
   const [lastWatched, setLastWatched] = useState(() => readStorage('itachi_last_watched', null));
   const [downloadsHistory, setDownloadsHistory] = useState(() => readStorage('itachi_downloads', []));
-  const [prefs, setPrefs] = useState(() => readStorage('itachi_prefs', {
-    darkMode: false,
-    colorTheme: 'Crimson Red',
-    screenScale: 'Default (100%)',
-    blurEffects: true,
-    defaultPlayer: 'Built-in HLS Player',
-    autoPlayNext: true
-  }));
+  const [prefs, setPrefs] = useState(() => {
+    const saved = readStorage('itachi_prefs', {});
+    return {
+      colorTheme: saved.colorTheme || 'Crimson Red',
+      screenScale: saved.screenScale || 'Default (100%)',
+      blurEffects: saved.blurEffects !== undefined ? Boolean(saved.blurEffects) : true,
+      defaultPlayer: saved.defaultPlayer || 'Built-in HLS Player',
+      autoPlayNext: saved.autoPlayNext !== undefined ? Boolean(saved.autoPlayNext) : true
+    };
+  });
 
-  // ==================== HISTORY API & ANDROID APK BACK BRIDGE ====================
+  // Apply Color Theme, Screen Scale, and Blur Effects live (Always Light Mode)
+  useEffect(() => {
+    document.documentElement.classList.remove('dark');
+    document.documentElement.classList.toggle('no-blur', !prefs.blurEffects);
+    const palette = COLOR_THEMES[prefs.colorTheme] || COLOR_THEMES['Crimson Red'];
+    Object.entries(palette).forEach(([shade, rgb]) => {
+      document.documentElement.style.setProperty(`--brand-${shade}`, rgb);
+    });
+    document.documentElement.style.fontSize = SCREEN_SCALES[prefs.screenScale] || '16px';
+    try { localStorage.setItem('itachi_prefs', JSON.stringify(prefs)); } catch {}
+  }, [prefs]);
+
   const routeRef = useRef(route);
   const paramsRef = useRef(params);
   const routeHistoryRef = useRef([{ route: 'home', params: {} }]);
@@ -80,10 +128,7 @@ export function AppProvider({ children }) {
   const pushModalBackHandler = useCallback((id, closeFn) => {
     modalStackRef.current = [...modalStackRef.current.filter((m) => m.id !== id), { id, close: closeFn }];
     try {
-      window.history.pushState(
-        { __itachi: true, kind: 'modal', modalId: id, route: routeRef.current, params: paramsRef.current },
-        ''
-      );
+      window.history.pushState({ __itachi: true, kind: 'modal', modalId: id, route: routeRef.current, params: paramsRef.current }, '');
     } catch {}
   }, []);
 
@@ -105,10 +150,7 @@ export function AppProvider({ children }) {
 
   const pushFolderHistory = useCallback((folderId, folderTitle) => {
     try {
-      window.history.pushState(
-        { __itachi: true, kind: 'folder', folderId, folderTitle, route: routeRef.current, params: paramsRef.current },
-        ''
-      );
+      window.history.pushState({ __itachi: true, kind: 'folder', folderId, folderTitle, route: routeRef.current, params: paramsRef.current }, '');
     } catch {}
   }, []);
 
@@ -129,7 +171,6 @@ export function AppProvider({ children }) {
     }
   }, [pushModalBackHandler, popModalBackHandler]);
 
-  // Register window.__itachiNativeBack for Android APK MainActivity
   useEffect(() => {
     window.__itachiNativeBack = () => {
       if (modalStackRef.current.length > 0) {
@@ -154,12 +195,11 @@ export function AppProvider({ children }) {
         setParams({});
         return true;
       }
-      return false; // Let Android APK handle Double-Back to Exit on Home
+      return false;
     };
     return () => { delete window.__itachiNativeBack; };
   }, []);
 
-  // Browser popstate handling for mobile browsers
   useEffect(() => {
     try {
       if (!window.history.state || !window.history.state.__itachi) {
@@ -206,60 +246,52 @@ export function AppProvider({ children }) {
     return () => window.removeEventListener('popstate', onPopState);
   }, [notify]);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', Boolean(prefs.darkMode));
-    document.documentElement.classList.toggle('no-blur', !prefs.blurEffects);
-    try { localStorage.setItem('itachi_prefs', JSON.stringify(prefs)); } catch {}
-  }, [prefs]);
-
-  useEffect(() => {
-    try { localStorage.setItem('itachi_watched_ids', JSON.stringify(watchedIds)); } catch {}
-  }, [watchedIds]);
-
-  useEffect(() => {
-    try { localStorage.setItem('itachi_playback_positions', JSON.stringify(playbackPositions)); } catch {}
-  }, [playbackPositions]);
-
-  useEffect(() => {
-    try { if (lastWatched) localStorage.setItem('itachi_last_watched', JSON.stringify(lastWatched)); } catch {}
-  }, [lastWatched]);
-
-  useEffect(() => {
-    try { localStorage.setItem('itachi_downloads', JSON.stringify(downloadsHistory)); } catch {}
-  }, [downloadsHistory]);
+  useEffect(() => { try { localStorage.setItem('itachi_watched_ids', JSON.stringify(watchedIds)); } catch {} }, [watchedIds]);
+  useEffect(() => { try { localStorage.setItem('itachi_playback_positions', JSON.stringify(playbackPositions)); } catch {} }, [playbackPositions]);
+  useEffect(() => { try { if (lastWatched) localStorage.setItem('itachi_last_watched', JSON.stringify(lastWatched)); } catch {} }, [lastWatched]);
+  useEffect(() => { try { localStorage.setItem('itachi_downloads', JSON.stringify(downloadsHistory)); } catch {} }, [downloadsHistory]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      if (!getAdminToken()) {
+      if (!getAdminToken() && !localStorage.getItem(DEMO_STORAGE)) {
         setStudentToken('');
+        setIsPremium(false);
         setAuthenticated(false);
       }
     });
   }, []);
 
-  // ==================== DATA LOADING ====================
-  const fetchAllData = useCallback(async (refresh = false) => {
+  const fetchAllData = useCallback(async (refresh = false, demoFlag = null) => {
     setCoursesLoading(true);
     setCoursesError('');
+    const inDemo = demoFlag !== null ? demoFlag : (Boolean(localStorage.getItem(DEMO_STORAGE)) && !getStudentToken() && !getAdminToken());
     try {
-      const [catRes, liveRes, annRes, feedRes] = await Promise.allSettled([
+      const calls = [
         apiRequest('/catalog', { skipAuthTrigger: true }),
-        apiRequest(`/api/batches/live?refresh=${refresh ? 'true' : 'false'}`, { skipAuthTrigger: true }),
-        apiRequest('/announce', { skipAuthTrigger: true }),
-        apiRequest('/api/live/feed', { skipAuthTrigger: true })
-      ]);
+        apiRequest('/announce', { skipAuthTrigger: true })
+      ];
+      if (!inDemo) {
+        calls.push(apiRequest(`/api/batches/live?refresh=${refresh ? 'true' : 'false'}`, { skipAuthTrigger: true }));
+        calls.push(apiRequest('/api/live/feed', { skipAuthTrigger: true }));
+      }
+      const results = await Promise.allSettled(calls);
+      const [catRes, annRes, liveRes, feedRes] = results;
 
       if (catRes.status === 'fulfilled' && Array.isArray(catRes.value?.batches)) {
         setCatalogBatches(catRes.value.batches);
-      }
-      if (liveRes.status === 'fulfilled' && liveRes.value) {
-        setAdminLiveBatches(Array.isArray(liveRes.value.admin_batches) ? liveRes.value.admin_batches : []);
-        setPersonalLiveBatches(Array.isArray(liveRes.value.personal_batches) ? liveRes.value.personal_batches : []);
+        if (catRes.value.premium) setIsPremium(true);
       }
       if (annRes.status === 'fulfilled' && annRes.value) {
         setAnnounce({ text: annRes.value.text || '', link: annRes.value.link || '' });
       }
-      if (feedRes.status === 'fulfilled' && feedRes.value) {
+      if (liveRes && liveRes.status === 'fulfilled' && liveRes.value) {
+        setAdminLiveBatches(Array.isArray(liveRes.value.admin_batches) ? liveRes.value.admin_batches : []);
+        setPersonalLiveBatches(Array.isArray(liveRes.value.personal_batches) ? liveRes.value.personal_batches : []);
+      } else if (inDemo) {
+        setAdminLiveBatches([]);
+        setPersonalLiveBatches([]);
+      }
+      if (feedRes && feedRes.status === 'fulfilled' && feedRes.value) {
         setLiveNow(Array.isArray(feedRes.value.live_now) ? feedRes.value.live_now : []);
         setTodayNew(Array.isArray(feedRes.value.today_new) ? feedRes.value.today_new : []);
         setFeedSync(feedRes.value.sync || null);
@@ -271,25 +303,33 @@ export function AppProvider({ children }) {
     }
   }, []);
 
-  // Startup: POST /device/register + verify token via GET /me (or admin token)
   useEffect(() => {
     let active = true;
     (async () => {
       try {
+        const cfg = await apiRequest('/app-config', { skipAuthTrigger: true });
+        if (active && cfg && typeof cfg === 'object') setAppConfig(cfg);
+      } catch {}
+
+      try {
         await apiRequest('/device/register', {
           method: 'POST',
-          body: JSON.stringify({ device_id: deviceId, app_ver: '2.0-portal' }),
+          body: JSON.stringify({ device_id: deviceId, app_ver: '2.1-portal' }),
           skipAuthTrigger: true
         });
       } catch {}
 
       const hasAdmin = Boolean(getAdminToken());
       const hasStudent = Boolean(getStudentToken());
+      const savedDemo = localStorage.getItem(DEMO_STORAGE) === '1';
+
       if (hasAdmin) {
         if (!active) return;
         setIsAdmin(true);
+        setIsPremium(true);
+        setIsDemo(false);
         setAuthenticated(true);
-        await fetchAllData(false);
+        await fetchAllData(false, false);
         if (active) setAuthChecked(true);
         return;
       }
@@ -299,26 +339,50 @@ export function AppProvider({ children }) {
           const me = await apiRequest('/me', { skipAuthTrigger: true });
           if (!active) return;
           if (me?.premium) {
+            setIsPremium(true);
+            setIsDemo(false);
             setAuthenticated(true);
             setExpiresAt(me.expires_at || '');
-            await fetchAllData(false);
-          } else {
-            setStudentToken('');
-            setAuthenticated(false);
+            await fetchAllData(false, false);
+            if (active) setAuthChecked(true);
+            return;
           }
-        } catch {
-          if (active) {
-            setStudentToken('');
-            setAuthenticated(false);
-          }
-        }
+        } catch {}
+        setStudentToken('');
       }
+
+      if (savedDemo) {
+        if (!active) return;
+        setIsDemo(true);
+        setIsPremium(false);
+        setAuthenticated(true);
+        await fetchAllData(false, true);
+      }
+
       if (active) setAuthChecked(true);
     })();
     return () => { active = false; };
   }, [deviceId, fetchAllData]);
 
-  // Auth actions
+  const enterDemoMode = async () => {
+    try { localStorage.setItem(DEMO_STORAGE, '1'); } catch {}
+    setStudentToken('');
+    setIsDemo(true);
+    setIsPremium(false);
+    setAuthenticated(true);
+    setPremiumModalOpen(false);
+    notify('Demo Mode — Free lectures unlocked');
+    await fetchAllData(false, true);
+  };
+
+  const openAuthGate = (view = 'welcome') => {
+    try { localStorage.removeItem(DEMO_STORAGE); } catch {}
+    setAuthGateInitialView(view);
+    setPremiumModalOpen(false);
+    setIsDemo(false);
+    setAuthenticated(false);
+  };
+
   const activateWithKey = async (key) => {
     const res = await apiRequest('/activate', {
       method: 'POST',
@@ -326,11 +390,15 @@ export function AppProvider({ children }) {
       skipAuthTrigger: true
     });
     if (!res?.token) throw new Error('Activation failed');
+    try { localStorage.removeItem(DEMO_STORAGE); } catch {}
     setStudentToken(res.token);
     setExpiresAt(res.expires_at || '');
+    setIsPremium(true);
+    setIsDemo(false);
     setAuthenticated(true);
-    notify('Account activated!');
-    await fetchAllData(false);
+    setPremiumModalOpen(false);
+    notify('Premium activated!');
+    await fetchAllData(false, false);
   };
 
   const loginWithPassword = async (password) => {
@@ -340,11 +408,41 @@ export function AppProvider({ children }) {
       skipAuthTrigger: true
     });
     if (!res?.token) throw new Error('Login failed');
+    try { localStorage.removeItem(DEMO_STORAGE); } catch {}
     setStudentToken(res.token);
     setExpiresAt(res.expires_at || '');
+    setIsPremium(true);
+    setIsDemo(false);
     setAuthenticated(true);
+    setPremiumModalOpen(false);
     notify('Welcome back!');
-    await fetchAllData(false);
+    await fetchAllData(false, false);
+  };
+
+  const sendLoginOtp = async (identifier, channel = 'telegram') => {
+    return apiRequest('/otp/send', {
+      method: 'POST',
+      body: JSON.stringify({ device_id: deviceId, identifier: identifier.trim(), channel }),
+      skipAuthTrigger: true
+    });
+  };
+
+  const verifyLoginOtp = async (identifier, code) => {
+    const res = await apiRequest('/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ device_id: deviceId, identifier: identifier.trim(), code: code.trim() }),
+      skipAuthTrigger: true
+    });
+    if (!res?.token) throw new Error('OTP verification failed');
+    try { localStorage.removeItem(DEMO_STORAGE); } catch {}
+    setStudentToken(res.token);
+    setExpiresAt(res.expires_at || '');
+    setIsPremium(true);
+    setIsDemo(false);
+    setAuthenticated(true);
+    setPremiumModalOpen(false);
+    notify('Logged in with OTP!');
+    await fetchAllData(false, false);
   };
 
   const loginAsAdmin = async (password) => {
@@ -354,18 +452,26 @@ export function AppProvider({ children }) {
       skipAuthTrigger: true
     });
     if (!res?.token) throw new Error('Admin login failed');
+    try { localStorage.removeItem(DEMO_STORAGE); } catch {}
     setAdminToken(res.token);
     setIsAdmin(true);
+    setIsPremium(true);
+    setIsDemo(false);
     setAuthenticated(true);
+    setPremiumModalOpen(false);
     notify('Admin mode enabled');
-    await fetchAllData(false);
+    await fetchAllData(false, false);
   };
 
   const logout = async () => {
+    try { localStorage.removeItem(DEMO_STORAGE); } catch {}
     setStudentToken('');
     setAdminToken('');
     setIsAdmin(false);
+    setIsPremium(false);
+    setIsDemo(false);
     setAuthenticated(false);
+    setAuthGateInitialView('welcome');
     setCatalogBatches([]);
     setAdminLiveBatches([]);
     setPersonalLiveBatches([]);
@@ -381,9 +487,7 @@ export function AppProvider({ children }) {
     routeHistoryRef.current = [...routeHistoryRef.current.slice(-24), { route: nextRoute, params: merged }];
     setRoute(nextRoute);
     setParams(merged);
-    try {
-      window.history.pushState({ __itachi: true, kind: 'route', route: nextRoute, params: merged }, '');
-    } catch {}
+    try { window.history.pushState({ __itachi: true, kind: 'route', route: nextRoute, params: merged }, ''); } catch {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -397,6 +501,10 @@ export function AppProvider({ children }) {
   }, [navigate]);
 
   const openLiveBatch = useCallback((batch) => {
+    if (!isPremium && !isAdmin && batch.scope === 'admin') {
+      setPremiumModalOpen(true);
+      return;
+    }
     navigate('course', {
       source: 'live',
       sessionId: batch.session_id,
@@ -405,7 +513,7 @@ export function AppProvider({ children }) {
       instituteName: batch.institute_name,
       fwHint: String(batch.folder_wise_course ?? '1')
     });
-  }, [navigate]);
+  }, [navigate, isPremium, isAdmin]);
 
   const markWatched = useCallback((itemId, meta = null) => {
     const key = String(itemId);
@@ -423,12 +531,17 @@ export function AppProvider({ children }) {
   const recordDownload = useCallback((title) => {
     setDownloadsHistory((prev) => {
       const next = [{ title, date: new Date().toLocaleDateString() }, ...prev.filter((d) => d.title !== title)];
-      return next.slice(0, 20);
+      return next.slice(0, 30);
     });
   }, []);
 
+  const clearDownloadsHistory = useCallback(() => {
+    setDownloadsHistory([]);
+    notify('Download history cleared');
+  }, [notify]);
 
   const refreshFeed = useCallback(async () => {
+    if (!isPremium && !isAdmin) return;
     try {
       const feed = await apiRequest('/api/live/feed', { skipAuthTrigger: true });
       if (feed) {
@@ -437,30 +550,35 @@ export function AppProvider({ children }) {
         setFeedSync(feed.sync || null);
       }
     } catch {}
-  }, []);
+  }, [isPremium, isAdmin]);
 
-  // Auto-refresh Live & Today's New feed every 3 minutes while logged in
   useEffect(() => {
-    if (!authenticated) return undefined;
+    if (!authenticated || (!isPremium && !isAdmin)) return undefined;
     const id = setInterval(() => { refreshFeed(); }, 180000);
     return () => clearInterval(id);
-  }, [authenticated, refreshFeed]);
+  }, [authenticated, isPremium, isAdmin, refreshFeed]);
 
-  // Combined count for Home Explore cards
+  const shopBotUrl = (() => {
+    const raw = String(appConfig.shop_bot || appConfig.otp_bot_username || '').trim().replace(/^@/, '');
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    return raw ? `https://t.me/${raw}` : 'https://t.me/ItachiUniverseBot';
+  })();
+
   const totalBatchesCount = catalogBatches.filter((b) => !b.category || b.category === 'courses').length + adminLiveBatches.length + personalLiveBatches.length;
 
   return (
     <AppContext.Provider
       value={{
-        deviceId, authChecked, authenticated, isAdmin, expiresAt,
-        activateWithKey, loginWithPassword, loginAsAdmin, logout,
+        deviceId, authChecked, authenticated, isPremium, isDemo, isAdmin, expiresAt, appConfig, shopBotUrl,
+        premiumModalOpen, setPremiumModalOpen, authGateInitialView, setAuthGateInitialView,
+        enterDemoMode, openAuthGate, activateWithKey, loginWithPassword, sendLoginOtp, verifyLoginOtp, loginAsAdmin, logout,
         catalogBatches, adminLiveBatches, personalLiveBatches, announce, liveNow, todayNew, feedSync, refreshFeed,
         totalBatchesCount, coursesLoading, coursesError, fetchCourses: fetchAllData,
         route, params, navigate, openCatalogBatch, openLiveBatch,
         showSplash, setShowSplash,
         pdfPreview, setPdfPreview, toast, notify,
         watchedIds, markWatched, playbackPositions, savePlaybackPosition, lastWatched,
-        prefs, setPrefs, downloadsHistory, recordDownload,
+        prefs, setPrefs, downloadsHistory, recordDownload, clearDownloadsHistory,
         pushModalBackHandler, popModalBackHandler, registerFolderBackHandler, pushFolderHistory
       }}
     >

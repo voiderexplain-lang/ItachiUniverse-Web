@@ -28,6 +28,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
         type: l.has_video ? 'VIDEO' : 'PDF',
         has_pdf: Boolean(l.has_pdf),
         has_video: Boolean(l.has_video),
+        free: Boolean(l.free),
         duration: l.duration ? `${Math.floor(l.duration / 60)}:${String(l.duration % 60).padStart(2, '0')}` : '',
         source: 'catalog'
       });
@@ -69,6 +70,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
       type: l.has_video ? 'VIDEO' : 'PDF',
       has_pdf: Boolean(l.has_pdf),
       has_video: Boolean(l.has_video),
+        free: Boolean(l.free),
       duration: l.duration ? `${Math.floor(l.duration / 60)}:${String(l.duration % 60).padStart(2, '0')}` : '',
       source: 'catalog'
     });
@@ -79,7 +81,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
 export default function CourseDetailPage() {
   const {
     params, navigate, setPdfPreview, watchedIds, recordDownload, notify,
-    registerFolderBackHandler, pushFolderHistory
+    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, setPremiumModalOpen
   } = useApp();
 
   const source = params.source || 'live'; // live | catalog
@@ -178,6 +180,10 @@ export default function CourseDetailPage() {
   };
 
   const handlePlay = (item) => {
+    if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
+      setPremiumModalOpen(true);
+      return;
+    }
     navigate('lesson', {
       source,
       sessionId,
@@ -201,6 +207,10 @@ export default function CourseDetailPage() {
   );
 
   const handleOpenPdf = (item) => {
+    if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
+      setPremiumModalOpen(true);
+      return;
+    }
     setPdfPreview({
       source,
       sessionId,
@@ -214,6 +224,10 @@ export default function CourseDetailPage() {
   };
 
   const handleDownloadPdf = (item) => {
+    if (source === 'catalog' && !item.free && !isPremium && !isAdmin) {
+      setPremiumModalOpen(true);
+      return;
+    }
     const fname = cleanPdfFilename(item.title);
     recordDownload(fname);
     nativeDownload(getPdfHref(item), fname);

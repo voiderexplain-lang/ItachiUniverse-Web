@@ -1,16 +1,47 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { CheckmarkIcon, KeyIcon, PaidCoursesIcon, UserAccountIcon } from './CustomIcons';
+import { nativeOpenExternal } from '../utils/nativeBridge';
+import {
+  BackArrowIcon,
+  CheckmarkIcon,
+  KeyIcon,
+  UserAccountIcon,
+  VideoPlayIcon
+} from './CustomIcons';
 
 export default function PinGate() {
-  const { deviceId, activateWithKey, loginWithPassword, loginAsAdmin, notify } = useApp();
-  const [tab, setTab] = useState('key'); // key | password | admin
+  const {
+    deviceId,
+    shopBotUrl,
+    authGateInitialView,
+    enterDemoMode,
+    activateWithKey,
+    loginWithPassword,
+    sendLoginOtp,
+    verifyLoginOtp,
+    loginAsAdmin,
+    notify
+  } = useApp();
+
+  const [view, setView] = useState(authGateInitialView || 'welcome'); // welcome | key | login | admin
+  const [loginMode, setLoginMode] = useState('password'); // password | otp
+  const [otpChannel, setOtpChannel] = useState('telegram'); // telegram | email
+
   const [keyInput, setKeyInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [otpIdent, setOtpIdent] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSentMsg, setOtpSentMsg] = useState('');
+  const [otpBotLink, setOtpBotLink] = useState('');
   const [adminPass, setAdminPass] = useState('');
+
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (authGateInitialView) setView(authGateInitialView);
+  }, [authGateInitialView]);
 
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef(null);
@@ -20,14 +51,12 @@ export default function PinGate() {
     clearTimeout(tapTimerRef.current);
     if (tapCountRef.current >= 7) {
       tapCountRef.current = 0;
-      setTab('admin');
+      setView('admin');
       setErr('');
       notify('Admin login unlocked');
       return;
     }
-    tapTimerRef.current = setTimeout(() => {
-      tapCountRef.current = 0;
-    }, 2200);
+    tapTimerRef.current = setTimeout(() => { tapCountRef.current = 0; }, 2200);
   };
 
   const handleCopyDeviceId = async () => {
@@ -46,47 +75,198 @@ export default function PinGate() {
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleSubmit = async (e) => {
+  const handleKeySubmit = async (e) => {
     e.preventDefault();
     setErr('');
     setBusy(true);
     try {
-      if (tab === 'key') {
-        await activateWithKey(keyInput);
-      } else if (tab === 'password') {
-        await loginWithPassword(passwordInput);
-      } else {
-        await loginAsAdmin(adminPass);
-      }
+      await activateWithKey(keyInput);
     } catch (ex) {
-      setErr(ex.message || 'Authentication failed');
+      setErr(ex.message || 'Activation failed');
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#FAF7F7] flex items-center justify-center p-4">
-      <div className={`w-full max-w-sm bg-white border border-[#EDE8E8] rounded-3xl p-6 shadow-xl space-y-5 ${err ? 'animate-shake' : ''}`}>
-        {/* 7-Tap Logo Header */}
-        <div className="text-center space-y-2">
-          <button
-            type="button"
-            onClick={handleLogoTap}
-            className="w-14 h-14 mx-auto rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-md active:scale-95 transition"
-            aria-label="Itachi Universe"
-          >
-            <PaidCoursesIcon className="w-7 h-7" />
-          </button>
-          <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
-              Itachi <span className="text-brand-600">Universe</span>
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">Activate your device or sign in to study</p>
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setErr('');
+    setBusy(true);
+    try {
+      await loginWithPassword(passwordInput);
+    } catch (ex) {
+      setErr(ex.message || 'Wrong password');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendOtp = async () => {
+    if (!otpIdent.trim()) {
+      setErr('Enter your registered phone number or email');
+      return;
+    }
+    setErr('');
+    setBusy(true);
+    try {
+      const res = await sendLoginOtp(otpIdent, otpChannel);
+      if (res?.link) {
+        setOtpBotLink(res.link);
+        setOtpSentMsg('Tap "Open Telegram Bot" below to get your 6-digit OTP code.');
+        nativeOpenExternal(res.link);
+      } else {
+        setOtpSentMsg(`OTP sent to ${res?.sent_to || otpIdent}`);
+      }
+    } catch (ex) {
+      setErr(ex.message || 'Could not send OTP');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setErr('');
+    setBusy(true);
+    try {
+      await verifyLoginOtp(otpIdent, otpCode);
+    } catch (ex) {
+      setErr(ex.message || 'Invalid or expired OTP');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdminSubmit = async (e) => {
+    e.preventDefault();
+    setErr('');
+    setBusy(true);
+    try {
+      await loginAsAdmin(adminPass);
+    } catch (ex) {
+      setErr(ex.message || 'Invalid admin password');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (view === 'welcome') {
+    return (
+      <div className="min-h-screen bg-[#FAF7F7] flex flex-col justify-between px-5 py-8 max-w-md mx-auto animate-fade-in">
+        <div className="space-y-6">
+          {/* Top Logo (7-tap for Admin) */}
+          <div className="pt-2 space-y-4">
+            <button
+              type="button"
+              onClick={handleLogoTap}
+              className="w-16 h-16 rounded-2xl bg-white shadow-md border border-[#EDE8E8] p-1.5 flex items-center justify-center active:scale-95 transition overflow-hidden"
+              aria-label="Itachi Universe"
+            >
+              <img src="/logo.png" alt="Itachi Universe" className="w-full h-full object-contain" />
+            </button>
+            <div>
+              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Itachi Universe</h1>
+              <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                Learn at your own pace. Subject-wise videos and PDFs, all in one place.
+              </p>
+            </div>
+          </div>
+
+          {/* 4 Exact Options matching Old App */}
+          <div className="space-y-3.5">
+            {/* 1. Demo Mode */}
+            <button
+              type="button"
+              onClick={enterDemoMode}
+              className="w-full bg-white border border-[#E7E0E0] hover:border-brand-300 rounded-3xl p-4 flex items-center gap-3.5 text-left shadow-sm active:scale-[0.99] transition"
+            >
+              <div className="w-12 h-12 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <VideoPlayIcon className="w-5 h-5 ml-0.5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-extrabold text-[15px] text-slate-900">Demo Mode</p>
+                <p className="text-xs text-slate-500 mt-0.5 leading-snug">Browse everything. Only free lectures play.</p>
+              </div>
+              <span className="text-[11px] font-extrabold tracking-wider text-brand-600 shrink-0">DEMO</span>
+            </button>
+
+            {/* 2. Enter Premium Key */}
+            <button
+              type="button"
+              onClick={() => { setErr(''); setView('key'); }}
+              className="w-full bg-brand-100/75 border border-brand-200 hover:border-brand-500 rounded-3xl p-4 flex items-center gap-3.5 text-left shadow-sm active:scale-[0.99] transition"
+            >
+              <div className="w-12 h-12 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <KeyIcon className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-extrabold text-[15px] text-slate-900">Enter Premium Key</p>
+                <p className="text-xs text-slate-600 mt-0.5 leading-snug">Enter your key to unlock the full course</p>
+              </div>
+            </button>
+
+            {/* 3. Log in (Password + OTP) */}
+            <button
+              type="button"
+              onClick={() => { setErr(''); setLoginMode('password'); setView('login'); }}
+              className="w-full bg-white border border-[#E7E0E0] hover:border-brand-300 rounded-3xl p-4 flex items-center gap-3.5 text-left shadow-sm active:scale-[0.99] transition"
+            >
+              <div className="w-12 h-12 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <UserAccountIcon className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-extrabold text-[15px] text-slate-900">Log in</p>
+                <p className="text-xs text-slate-500 mt-0.5 leading-snug">Already created a password? Log in with Password or OTP</p>
+              </div>
+            </button>
+
+            {/* 4. Get Premium */}
+            <button
+              type="button"
+              onClick={() => nativeOpenExternal(shopBotUrl)}
+              className="w-full bg-white border border-[#E7E0E0] hover:border-brand-300 rounded-3xl p-4 flex items-center gap-3.5 text-left shadow-sm active:scale-[0.99] transition"
+            >
+              <div className="w-12 h-12 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-extrabold text-[15px] text-slate-900">Get Premium</p>
+                <p className="text-xs text-slate-500 mt-0.5 leading-snug">Pay in Telegram and get your key instantly</p>
+              </div>
+            </button>
           </div>
         </div>
 
-        {/* Hardware Device ID Card + 1-Tap Copy */}
+        <p className="text-center text-xs text-slate-500 pt-8">
+          One key, one device. Your key works only on your phone.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF7F7] flex items-center justify-center p-4 animate-fade-in">
+      <div className={`w-full max-w-sm bg-white border border-[#EDE8E8] rounded-3xl p-6 shadow-xl space-y-5 ${err ? 'animate-shake' : ''}`}>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => { setErr(''); setView('welcome'); }}
+            className="w-9 h-9 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center shrink-0"
+            aria-label="Back"
+          >
+            <BackArrowIcon className="w-4 h-4" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-lg font-extrabold text-slate-900 truncate">
+              {view === 'key' ? 'Enter Premium Key' : view === 'admin' ? 'Admin Login' : 'Student Log in'}
+            </h2>
+            <p className="text-xs text-slate-500 truncate">Itachi Universe</p>
+          </div>
+        </div>
+
+        {/* Device ID + 1-Tap Copy */}
         <div className="rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Device ID</p>
@@ -95,83 +275,112 @@ export default function PinGate() {
           <button
             type="button"
             onClick={handleCopyDeviceId}
-            className="px-3 py-1.5 rounded-full bg-white border border-[#EDE8E8] hover:border-brand-300 text-xs font-bold text-brand-600 inline-flex items-center gap-1 shrink-0 transition"
+            className="px-3 py-1.5 rounded-full bg-white border border-[#EDE8E8] hover:border-brand-300 text-xs font-bold text-brand-600 inline-flex items-center gap-1 shrink-0"
           >
             {copied ? <><CheckmarkIcon className="w-3.5 h-3.5" /> Copied</> : 'Copy'}
           </button>
         </div>
 
-        {/* Mode Tabs */}
-        <div className="grid grid-cols-2 gap-1 bg-[#F5F0F0] p-1 rounded-full text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => { setTab('key'); setErr(''); }}
-            className={`py-2 rounded-full inline-flex items-center justify-center gap-1.5 transition ${
-              tab === 'key' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            <KeyIcon className="w-3.5 h-3.5" /> Activate Key
-          </button>
-          <button
-            type="button"
-            onClick={() => { setTab('password'); setErr(''); }}
-            className={`py-2 rounded-full inline-flex items-center justify-center gap-1.5 transition ${
-              tab === 'password' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            <UserAccountIcon className="w-3.5 h-3.5" /> Password
-          </button>
-        </div>
+        {view === 'key' && (
+          <form onSubmit={handleKeySubmit} className="space-y-3.5">
+            <input
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value.toUpperCase())}
+              placeholder="XXXX-XXXX-XXXX-XXXX"
+              required
+              className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] focus:border-brand-600 outline-none font-mono text-sm font-bold text-slate-900"
+            />
+            {err && <p className="text-xs font-semibold text-brand-600">{err}</p>}
+            <button disabled={busy} className="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm shadow-sm disabled:opacity-60">
+              {busy ? 'Activating...' : 'Activate Premium'}
+            </button>
+          </form>
+        )}
 
-        {tab === 'admin' && (
-          <div className="px-3 py-2 rounded-2xl bg-brand-50 border border-brand-200 text-xs font-bold text-brand-700 text-center">
-            Admin Portal Sign-In
+        {view === 'login' && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-1 bg-[#F5F0F0] p-1 rounded-full text-xs font-bold">
+              <button type="button" onClick={() => { setLoginMode('password'); setErr(''); }} className={`py-2 rounded-full transition ${loginMode === 'password' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'}`}>
+                Password
+              </button>
+              <button type="button" onClick={() => { setLoginMode('otp'); setErr(''); }} className={`py-2 rounded-full transition ${loginMode === 'otp' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'}`}>
+                OTP Login
+              </button>
+            </div>
+
+            {loginMode === 'password' ? (
+              <form onSubmit={handlePasswordSubmit} className="space-y-3.5">
+                <input
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="Enter your account password"
+                  required
+                  className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] focus:border-brand-600 outline-none text-sm text-slate-900"
+                />
+                {err && <p className="text-xs font-semibold text-brand-600">{err}</p>}
+                <button disabled={busy} className="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm shadow-sm disabled:opacity-60">
+                  {busy ? 'Signing in...' : 'Log in'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="space-y-3">
+                <div className="grid grid-cols-2 gap-1.5 text-xs font-bold">
+                  <button type="button" onClick={() => setOtpChannel('telegram')} className={`py-2 rounded-xl border ${otpChannel === 'telegram' ? 'bg-brand-50 border-brand-500 text-brand-600' : 'border-[#EDE8E8] text-slate-600'}`}>
+                    Telegram OTP
+                  </button>
+                  <button type="button" onClick={() => setOtpChannel('email')} className={`py-2 rounded-xl border ${otpChannel === 'email' ? 'bg-brand-50 border-brand-500 text-brand-600' : 'border-[#EDE8E8] text-slate-600'}`}>
+                    Email OTP
+                  </button>
+                </div>
+                <input
+                  value={otpIdent}
+                  onChange={(e) => setOtpIdent(e.target.value)}
+                  placeholder={otpChannel === 'telegram' ? 'Registered phone number' : 'Registered email address'}
+                  required
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] focus:border-brand-600 outline-none text-sm"
+                />
+                <button type="button" disabled={busy} onClick={handleSendOtp} className="w-full py-2.5 rounded-2xl bg-brand-50 hover:bg-brand-100 text-brand-600 font-bold text-xs">
+                  {busy ? 'Sending...' : 'Send OTP Code'}
+                </button>
+                {otpSentMsg && <p className="text-xs font-semibold text-emerald-700">{otpSentMsg}</p>}
+                {otpBotLink && (
+                  <button type="button" onClick={() => nativeOpenExternal(otpBotLink)} className="w-full py-2 rounded-xl bg-sky-50 text-sky-700 font-bold text-xs">
+                    Open Telegram Bot
+                  </button>
+                )}
+                <input
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="Enter 6-digit OTP"
+                  required
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] focus:border-brand-600 outline-none text-sm font-mono tracking-widest"
+                />
+                {err && <p className="text-xs font-semibold text-brand-600">{err}</p>}
+                <button disabled={busy} className="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm shadow-sm disabled:opacity-60">
+                  {busy ? 'Verifying...' : 'Verify & Log in'}
+                </button>
+              </form>
+            )}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          {tab === 'key' && (
+        {view === 'admin' && (
+          <form onSubmit={handleAdminSubmit} className="space-y-3.5">
             <input
-              required
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Enter Activation Key (e.g. XXXX-XXXX-XXXX)"
-              className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] text-sm font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-brand-600 outline-none"
-            />
-          )}
-
-          {tab === 'password' && (
-            <input
-              required
-              type="password"
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder="Enter your account password"
-              className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 outline-none"
-            />
-          )}
-
-          {tab === 'admin' && (
-            <input
-              required
               type="password"
               value={adminPass}
               onChange={(e) => setAdminPass(e.target.value)}
-              placeholder="Enter Admin Password"
-              className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 outline-none"
+              placeholder="Admin password"
+              required
+              className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F7] border border-[#EDE8E8] focus:border-brand-600 outline-none text-sm"
             />
-          )}
-
-          {err && <p className="text-xs font-semibold text-brand-600 text-center">{err}</p>}
-
-          <button
-            disabled={busy}
-            type="submit"
-            className="w-full py-3 rounded-full bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition active:scale-[0.98]"
-          >
-            {busy ? 'Please wait...' : tab === 'key' ? 'Activate & Continue' : tab === 'password' ? 'Sign In' : 'Sign In as Admin'}
-          </button>
-        </form>
+            {err && <p className="text-xs font-semibold text-brand-600">{err}</p>}
+            <button disabled={busy} className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm disabled:opacity-60">
+              {busy ? 'Signing in...' : 'Open Admin Panel'}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

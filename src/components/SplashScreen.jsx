@@ -7,8 +7,8 @@ export default function SplashScreen() {
 
   useEffect(() => {
     if (!showSplash) return;
-    const tFade = setTimeout(() => setExiting(true), 1050);
-    const tDone = setTimeout(() => setShowSplash(false), 1350);
+    const tFade = setTimeout(() => setExiting(true), 4650);
+    const tDone = setTimeout(() => setShowSplash(false), 5000);
     return () => {
       clearTimeout(tFade);
       clearTimeout(tDone);
@@ -19,44 +19,32 @@ export default function SplashScreen() {
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#FAF7F7] select-none transition-opacity duration-300 ease-out ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#FAF7F7] select-none transition-opacity duration-350 ease-out ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       aria-label="Loading Itachi Universe"
     >
-      <div className="iu-loader-pop flex flex-col items-center">
-        {/* Clean Crimson Orbiting Loading Ring + Brand Mark */}
-        <div className="relative w-20 h-20 flex items-center justify-center">
-          <svg className="iu-loader-orbit absolute inset-0 w-full h-full" viewBox="0 0 80 80" fill="none" aria-hidden="true">
-            <circle cx="40" cy="40" r="35" stroke="#F3E4E7" strokeWidth="4" />
-            <path
-              d="M40 5 A35 35 0 0 1 75 40"
-              stroke="#C81E3A"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
+      <div className="iu-loader-pop flex flex-col items-center px-6 text-center">
+        <div className="relative w-28 h-28 flex items-center justify-center">
+          <svg className="iu-loader-orbit absolute inset-0 w-full h-full" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+            <circle cx="56" cy="56" r="50" stroke="rgb(var(--brand-100))" strokeWidth="4" />
+            <path d="M56 6 A50 50 0 0 1 106 56" stroke="rgb(var(--brand-600))" strokeWidth="4.5" strokeLinecap="round" />
           </svg>
-          <div className="w-12 h-12 rounded-2xl bg-[#C81E3A] text-white flex items-center justify-center shadow-md">
-            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 3 2.5 8l9.5 5 9.5-5L12 3Z" />
-              <path d="M6 10.2V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-5.8" />
-            </svg>
+          <div className="w-20 h-20 rounded-3xl bg-white shadow-lg border border-[#EDE8E8] p-2 flex items-center justify-center overflow-hidden">
+            <img src="/logo.png" alt="Itachi Universe" className="w-full h-full object-contain" />
           </div>
         </div>
 
-        {/* Brand Title */}
-        <h1 className="mt-5 text-xl font-extrabold tracking-tight text-slate-900">
+        <h1 className="mt-6 text-2xl font-extrabold tracking-tight text-slate-900">
           Itachi <span className="text-brand-600">Universe</span>
         </h1>
-
-        {/* Sleek Sliding Loading Bar */}
-        <div className="mt-3.5 w-40 h-1.5 rounded-full bg-[#EFE5E7] overflow-hidden relative">
-          <div className="iu-loader-bar absolute inset-y-0 left-0 w-20 rounded-full bg-[#C81E3A]" />
-        </div>
-
-        <p className="mt-2.5 text-[11px] font-semibold text-slate-400 tracking-wide">
-          Loading study portal...
+        <p className="mt-1 text-xs font-medium text-slate-500">
+          Learn at your own pace. Videos &amp; PDFs in one place.
         </p>
+
+        <div className="mt-5 w-48 h-1.5 rounded-full bg-brand-100 overflow-hidden relative">
+          <div className="iu-loader-progress-5s absolute inset-y-0 left-0 rounded-full bg-brand-600" />
+        </div>
       </div>
     </div>
   );

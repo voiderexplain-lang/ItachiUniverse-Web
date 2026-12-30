@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { useApp } from '../context/AppContext';
 import { apiRequest, buildCatalogPdfUrl, buildLivePdfUrl } from '../api/client';
+import { nativeOpenExternal } from '../utils/nativeBridge';
 import {
   BackArrowIcon,
   CheckmarkIcon,
@@ -15,6 +16,7 @@ import {
   VideoPlayIcon
 } from '../components/CustomIcons';
 
+const EMPTY_POSTER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9' fill='%23000000'/%3E%3C/svg%3E";
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
 function getYouTubeEmbed(url = '') {
@@ -25,7 +27,7 @@ function getYouTubeEmbed(url = '') {
 export default function LessonPlayerPage() {
   const {
     params, navigate, notify, watchedIds, markWatched,
-    playbackPositions, savePlaybackPosition, setPdfPreview
+    playbackPositions, savePlaybackPosition, setPdfPreview, prefs
   } = useApp();
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
@@ -242,26 +244,37 @@ export default function LessonPlayerPage() {
     : (activeStream?.label || activeStream?.quality || (activeStream?.height ? `${activeStream.height}p` : 'Auto'));
   const speedLabel = `${Number.isInteger(speed) ? `${speed}.0` : speed}x`;
 
+  const handleVideoEnded = () => {
+    markWatched(itemId, { source, sessionId, courseId, courseTitle, itemId, itemTitle, folderWise, ytFlag, directUrl, playlist, attachedPdfs, returnRoute });
+    if (prefs?.autoPlayNext && nextItem) {
+      notify(`Auto-playing: ${nextItem.title}`);
+      openLecture(nextItem);
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto space-y-4 animate-fade-in">
+      {/* Top Back Bar (Never overflows right edge) */}
       <button
         onClick={() => navigate(returnRoute, returnRoute === 'course' ? { source, sessionId, courseId, courseTitle } : {})}
-        className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-brand-600 transition"
+        className="w-full max-w-full flex items-center gap-2.5 text-sm font-bold text-slate-700 hover:text-brand-600 transition min-w-0"
       >
-        <span className="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-sm">
+        <span className="w-9 h-9 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
           <BackArrowIcon className="w-4 h-4" />
         </span>
-        <span className="truncate">Back to {courseTitle}</span>
+        <span className="truncate min-w-0 flex-1 text-left">Back to {courseTitle}</span>
       </button>
 
-      <div className="ed-card rounded-3xl p-2 sm:p-3">
-        <div className="rounded-2xl overflow-hidden bg-slate-950 aspect-video">
+      {/* Edge-to-Edge Full Device Width Video Player in Portrait Mode */}
+      <div className="-mx-4 sm:mx-0 bg-white sm:ed-card sm:rounded-3xl sm:p-3 overflow-visible">
+        <div className="w-full aspect-video bg-black sm:rounded-2xl overflow-hidden relative">
           {loading ? (
-            <div className="w-full h-full skeleton flex items-center justify-center text-xs font-semibold text-slate-500">
-              Loading video stream...
+            <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center gap-2 text-xs font-semibold text-slate-300">
+              <div className="w-8 h-8 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
+              <span>Loading video stream...</span>
             </div>
           ) : error ? (
-            <div className="w-full h-full flex items-center justify-center p-6 text-center bg-slate-50 text-slate-600 text-sm font-medium">
+            <div className="w-full h-full flex items-center justify-center p-6 text-center bg-slate-950 text-slate-200 text-sm font-medium">
               {error}
             </div>
           ) : isYouTube ? (
@@ -278,14 +291,18 @@ export default function LessonPlayerPage() {
               controls
               playsInline
               preload="metadata"
+              poster={EMPTY_POSTER}
               onTimeUpdate={handleTimeUpdate}
-              className="w-full h-full bg-black block"
+              onEnded={handleVideoEnded}
+              className="w-full h-full bg-black block object-contain"
             />
           )}
         </div>
 
-        <div ref={controlsBarRef} className="pt-3 px-1 pb-1 flex flex-wrap items-center justify-between gap-2.5">
+        {/* Clean Quality, Speed & Skip Controls Bar */}
+        <div ref={controlsBarRef} className="px-4 sm:px-1 py-3 flex flex-wrap items-center justify-between gap-2 bg-white border-b border-[#EDE8E8] sm:border-b-0">
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Quality Selector */}
             <div className="relative">
               <button
                 type="button"
@@ -329,6 +346,7 @@ export default function LessonPlayerPage() {
               )}
             </div>
 
+            {/* Speed Selector */}
             <div className="relative">
               <button
                 type="button"
@@ -358,25 +376,36 @@ export default function LessonPlayerPage() {
             </div>
           </div>
 
-          {!isYouTube && (
-            <div className="flex items-center gap-1.5">
-              <button onClick={() => skip(-10)} className="px-3 py-1.5 rounded-full bg-[#FAF7F7] hover:bg-slate-100 border border-[#EDE8E8] text-slate-700 text-xs font-bold inline-flex items-center gap-1">
-                <SkipBackIcon className="w-3.5 h-3.5" /> 10s
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {!isYouTube && (
+              <>
+                <button onClick={() => skip(-10)} className="px-3 py-1.5 rounded-full bg-[#FAF7F7] hover:bg-slate-100 border border-[#EDE8E8] text-slate-700 text-xs font-bold inline-flex items-center gap-1">
+                  <SkipBackIcon className="w-3.5 h-3.5" /> 10s
+                </button>
+                <button onClick={() => skip(10)} className="px-3 py-1.5 rounded-full bg-[#FAF7F7] hover:bg-slate-100 border border-[#EDE8E8] text-slate-700 text-xs font-bold inline-flex items-center gap-1">
+                  10s <SkipForwardIcon className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
+            {prefs?.defaultPlayer === 'External Player' && activeStream?.url && (
+              <button
+                onClick={() => nativeOpenExternal(activeStream.url)}
+                className="px-3 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold"
+              >
+                Open External
               </button>
-              <button onClick={() => skip(10)} className="px-3 py-1.5 rounded-full bg-[#FAF7F7] hover:bg-slate-100 border border-[#EDE8E8] text-slate-700 text-xs font-bold inline-flex items-center gap-1">
-                10s <SkipForwardIcon className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="ed-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+      {/* Lecture Info & Action Buttons (Properly Wrapped — Never Clipped) */}
+      <div className="ed-card rounded-3xl p-4 sm:p-5 space-y-3">
         <div className="min-w-0">
-          <p className="text-xs font-bold text-brand-600">{courseTitle}</p>
-          <h1 className="font-extrabold text-base sm:text-lg text-slate-900 leading-snug mt-0.5">{itemTitle}</h1>
+          <p className="text-xs font-bold text-brand-600 truncate">{courseTitle}</p>
+          <h1 className="font-extrabold text-base sm:text-lg text-slate-900 leading-snug mt-0.5 break-words">{itemTitle}</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {!directUrl && (
             <button
               onClick={() => openPdfItem({ id: itemId, title: itemTitle, folder_wise: folderWise })}
@@ -413,7 +442,7 @@ export default function LessonPlayerPage() {
               <FolderIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="font-extrabold text-sm text-slate-900">Folder Lectures ({totalFolderItems})</p>
+              <p className="font-extrabold text-sm text-slate-900 truncate">Folder Lectures ({totalFolderItems})</p>
               <p className="text-[11px] text-slate-500">{playlist.length} videos • {attachedPdfs.length} PDFs</p>
             </div>
           </div>
