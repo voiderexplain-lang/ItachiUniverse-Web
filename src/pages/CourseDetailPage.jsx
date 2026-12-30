@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
-import { apiRequest, buildCatalogPdfUrl, buildLivePdfUrl, normalizeFolderItem } from '../api/client';
+import { apiRequest, buildCatalogPdfUrl, buildLiveImageUrl, buildLivePdfUrl, normalizeFolderItem } from '../api/client';
 import { cleanPdfFilename } from '../utils/formatters';
 import { nativeDownload } from '../utils/nativeBridge';
 import {
   BackArrowIcon,
+  CloseIcon,
   CheckmarkIcon,
   ChevronRightIcon,
   DownloadIcon,
@@ -81,7 +83,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
 export default function CourseDetailPage() {
   const {
     params, navigate, setPdfPreview, watchedIds, recordDownload, notify,
-    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, setPremiumModalOpen
+    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, setPremiumModalOpen, adminLiveBatches, openLiveBatch
   } = useApp();
 
   const source = params.source || 'live'; // live | catalog
@@ -96,6 +98,7 @@ export default function CourseDetailPage() {
   const [loading, setLoading] = useState(source === 'live');
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('ALL');
+  const [imagePreview, setImagePreview] = useState(null);
 
   const navStackRef = useRef(navStack);
   const folderCacheRef = useRef(new Map());
@@ -127,7 +130,21 @@ export default function CourseDetailPage() {
     if (source === 'catalog') {
       setLoading(false);
       setError('');
-      setItems(buildCatalogTreeItems(catalogBatch, navStackRef.current.slice(1)));
+      const baseItems = buildCatalogTreeItems(catalogBatch, navStackRef.current.slice(1));
+      if (navStackRef.current.length === 1 && catalogBatch?.id) {
+        const linked = (adminLiveBatches || [])
+          .filter((lb) => Number(lb.parent_batch_id) === Number(catalogBatch.id))
+          .map((lb) => ({
+            id: `livebatch:${lb.session_id}:${lb.course_id}`,
+            title: lb.name,
+            subtitle: lb.institute_name || 'Live Course',
+            type: 'LIVE_BATCH',
+            _liveBatch: lb
+          }));
+        setItems([...linked, ...baseItems]);
+      } else {
+        setItems(baseItems);
+      }
       return;
     }
     if (!courseId || !sessionId) return;
@@ -166,7 +183,7 @@ export default function CourseDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [source, catalogBatch, courseId, sessionId, fwHint]);
+  }, [source, catalogBatch, courseId, sessionId, fwHint, adminLiveBatches]);
 
   useEffect(() => {
     loadFolder(currentNode.id, false);
@@ -313,6 +330,61 @@ export default function CourseDetailPage() {
             const watched = watchedIds.includes(String(item.id));
             const hasPdf = item.type === 'PDF' || Boolean(item.has_pdf) || Boolean(item.pdf_url) || (Array.isArray(item.pdf_candidates) && item.pdf_candidates.length > 0);
 
+            if (item.type === 'LIVE_BATCH' && item._liveBatch) {
+              return (
+                <button
+                  key={`lb-${item.id}`}
+                  onClick={() => openLiveBatch(item._liveBatch)}
+                  className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left border-brand-200"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <FolderIcon className="w-6 h-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm sm:text-[15px] text-slate-900 truncate">{item.title}</p>
+                      <p className="text-xs font-semibold text-brand-600 truncate">{item.subtitle} • Live Auto-Sync</p>
+                    </div>
+                  </div>
+                  <ChevronRightIcon className="w-5 h-5 text-brand-600 shrink-0" />
+                </button>
+              );
+            }
+
+            if (item.type === 'IMAGE' && (item.image_url || item.url)) {
+              const rawImg = item.image_url || item.url;
+              const proxiedImg = source === 'live' ? buildLiveImageUrl({ sessionId, url: rawImg }) : rawImg;
+              return (
+                <div key={`img-${item.id}`} className="ed-card rounded-3xl p-3 space-y-2.5 border border-slate-200/80">
+                  <button
+                    type="button"
+                    onClick={() => setImagePreview({ title: item.title, src: proxiedImg })}
+                    className="w-full rounded-2xl overflow-hidden bg-slate-100 max-h-60 flex items-center justify-center"
+                  >
+                    <img src={proxiedImg} alt={item.title} loading="lazy" className="w-full h-full object-contain max-h-60" />
+                  </button>
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-slate-900 truncate">{item.title}</p>
+                      <p className="text-[11px] text-slate-500">Routine / Image • Tap to zoom</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fn = `${(item.title || 'routine').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.png`;
+                        recordDownload(fn);
+                        nativeDownload(proxiedImg, fn);
+                        notify(`Downloading ${fn}`);
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-brand-50 text-brand-600 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <DownloadIcon className="w-3.5 h-3.5" /> Save
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
             if (item.type === 'FOLDER') {
               return (
                 <button
@@ -395,6 +467,45 @@ export default function CourseDetailPage() {
           </div>
         )}
       </div>
+
+      {imagePreview && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[95] bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-4"
+          onClick={() => setImagePreview(null)}
+        >
+          <div className="w-full max-w-3xl flex items-center justify-between gap-3 mb-3" onClick={(e) => e.stopPropagation()}>
+            <p className="text-white font-bold text-sm truncate">{imagePreview.title}</p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = `${(imagePreview.title || 'routine').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.png`;
+                  recordDownload(fn);
+                  nativeDownload(imagePreview.src, fn);
+                  notify(`Downloading ${fn}`);
+                }}
+                className="px-3 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold inline-flex items-center gap-1"
+              >
+                <DownloadIcon className="w-3.5 h-3.5" /> Download
+              </button>
+              <button
+                type="button"
+                onClick={() => setImagePreview(null)}
+                className="w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
+              >
+                <CloseIcon className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <img
+            src={imagePreview.src}
+            alt={imagePreview.title}
+            className="max-w-full max-h-[82vh] rounded-2xl object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

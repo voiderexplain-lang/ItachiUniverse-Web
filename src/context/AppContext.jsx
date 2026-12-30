@@ -69,6 +69,7 @@ export function AppProvider({ children }) {
   const [personalLiveBatches, setPersonalLiveBatches] = useState([]);
   const [announce, setAnnounce] = useState({ text: '', link: '' });
   const [liveNow, setLiveNow] = useState([]);
+  const [upcomingLive, setUpcomingLive] = useState([]);
   const [todayNew, setTodayNew] = useState([]);
   const [feedSync, setFeedSync] = useState(null);
   const [coursesLoading, setCoursesLoading] = useState(false);
@@ -293,6 +294,7 @@ export function AppProvider({ children }) {
       }
       if (feedRes && feedRes.status === 'fulfilled' && feedRes.value) {
         setLiveNow(Array.isArray(feedRes.value.live_now) ? feedRes.value.live_now : []);
+        setUpcomingLive(Array.isArray(feedRes.value.upcoming_live) ? feedRes.value.upcoming_live : []);
         setTodayNew(Array.isArray(feedRes.value.today_new) ? feedRes.value.today_new : []);
         setFeedSync(feedRes.value.sync || null);
       }
@@ -476,6 +478,7 @@ export function AppProvider({ children }) {
     setAdminLiveBatches([]);
     setPersonalLiveBatches([]);
     setLiveNow([]);
+    setUpcomingLive([]);
     setTodayNew([]);
     setFeedSync(null);
     setRoute('home');
@@ -546,6 +549,7 @@ export function AppProvider({ children }) {
       const feed = await apiRequest('/api/live/feed', { skipAuthTrigger: true });
       if (feed) {
         setLiveNow(Array.isArray(feed.live_now) ? feed.live_now : []);
+        setUpcomingLive(Array.isArray(feed.upcoming_live) ? feed.upcoming_live : []);
         setTodayNew(Array.isArray(feed.today_new) ? feed.today_new : []);
         setFeedSync(feed.sync || null);
       }
@@ -572,7 +576,7 @@ export function AppProvider({ children }) {
         deviceId, authChecked, authenticated, isPremium, isDemo, isAdmin, expiresAt, appConfig, shopBotUrl,
         premiumModalOpen, setPremiumModalOpen, authGateInitialView, setAuthGateInitialView,
         enterDemoMode, openAuthGate, activateWithKey, loginWithPassword, sendLoginOtp, verifyLoginOtp, loginAsAdmin, logout,
-        catalogBatches, adminLiveBatches, personalLiveBatches, announce, liveNow, todayNew, feedSync, refreshFeed,
+        catalogBatches, adminLiveBatches, personalLiveBatches, announce, liveNow, upcomingLive, todayNew, feedSync, refreshFeed,
         totalBatchesCount, coursesLoading, coursesError, fetchCourses: fetchAllData,
         route, params, navigate, openCatalogBatch, openLiveBatch,
         showSplash, setShowSplash,

@@ -86,6 +86,19 @@ export function buildLivePdfUrl({ sessionId, courseId, itemId, title, folderWise
   return `/api/live/pdf?${qs.toString()}`;
 }
 
+
+export function buildLiveImageUrl({ sessionId, url }) {
+  const tok = getStudentToken() || getAdminToken();
+  const dev = getDeviceId();
+  const qs = new URLSearchParams({
+    session_id: String(sessionId || ''),
+    url: String(url || ''),
+    ...(tok ? { token: tok } : {}),
+    ...(dev ? { device_id: dev } : {})
+  });
+  return `/api/live/image?${qs.toString()}`;
+}
+
 export function buildCatalogPdfUrl(lectureId) {
   const tok = getStudentToken() || getAdminToken();
   const qs = tok ? `?token=${encodeURIComponent(tok)}` : '';
@@ -113,6 +126,7 @@ export function normalizeFolderItem(raw = {}) {
     yt_flag: Number(raw.yt_flag ?? raw.ytFlag ?? 0),
     pdf_url: raw.pdf_url || '',
     pdf_candidates: Array.isArray(raw.pdf_candidates) ? raw.pdf_candidates : [],
+    image_url: raw.image_url || '',
     url: raw.url || ''
   };
 }

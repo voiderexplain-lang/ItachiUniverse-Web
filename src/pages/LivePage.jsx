@@ -11,24 +11,43 @@ import {
 export default function LivePage() {
   const {
     catalogBatches,
+    adminLiveBatches,
     liveNow,
+    upcomingLive,
     todayNew,
     feedSync,
     refreshFeed,
     navigate,
     openCatalogBatch,
+    openLiveBatch,
     setPdfPreview,
+    isPremium,
+    isAdmin,
+    setPremiumModalOpen,
     notify
   } = useApp();
   const [refreshing, setRefreshing] = useState(false);
 
-  const liveBatches = catalogBatches.filter((b) => String(b.category || '').toLowerCase() === 'live');
+  const directLiveLectures = [];
+  const liveBatches = [];
+  catalogBatches.forEach((b) => {
+    if (String(b.category || '').toLowerCase() !== 'live') return;
+    if (String(b.name || '').startsWith('__direct__')) {
+      (b.lectures || []).forEach((l) => directLiveLectures.push(l));
+    } else {
+      liveBatches.push(b);
+    }
+  });
+
+  const liveInstituteBatches = adminLiveBatches.filter(
+    (b) => String(b.category || '').toLowerCase() === 'live'
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
       await refreshFeed();
-      notify('Live & today feed updated');
+      notify('Live & scheduled classes updated');
     } finally {
       setRefreshing(false);
     }
@@ -61,7 +80,34 @@ export default function LivePage() {
     });
   };
 
-  const hasAny = liveNow.length > 0 || todayNew.length > 0 || liveBatches.length > 0;
+  const openDirectCatalogLecture = (lec) => {
+    if (!lec.free && !isPremium && !isAdmin) {
+      setPremiumModalOpen(true);
+      return;
+    }
+    if (lec.has_video) {
+      navigate('lesson', {
+        source: 'catalog',
+        courseId: 'live',
+        courseTitle: 'Live Classes',
+        itemId: String(lec.id),
+        itemTitle: lec.title,
+        playlist: [],
+        attachedPdfs: [],
+        returnRoute: 'live'
+      });
+    } else if (lec.has_pdf) {
+      setPdfPreview({ source: 'catalog', lectureId: String(lec.id), title: lec.title });
+    }
+  };
+
+  const hasAny =
+    liveNow.length > 0 ||
+    upcomingLive.length > 0 ||
+    directLiveLectures.length > 0 ||
+    todayNew.length > 0 ||
+    liveBatches.length > 0 ||
+    liveInstituteBatches.length > 0;
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 animate-fade-in">
@@ -71,9 +117,9 @@ export default function LivePage() {
             <BackArrowIcon className="w-5 h-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-xl font-extrabold text-slate-900">Live &amp; Today&apos;s Classes</h1>
+            <h1 className="text-xl font-extrabold text-slate-900">Live &amp; Scheduled</h1>
             <p className="text-xs text-slate-500 truncate">
-              {feedSync?.last_live_sync_at ? `Auto-synced • ${feedSync.last_live_sync_at}` : 'Live streams & newly uploaded lectures'}
+              {feedSync?.last_live_sync_at ? `Auto-synced • ${feedSync.last_live_sync_at}` : 'Live streams, scheduled classes & today updates'}
             </p>
           </div>
         </div>
@@ -87,7 +133,6 @@ export default function LivePage() {
         </button>
       </div>
 
-      {/* Ongoing LIVE Now */}
       {liveNow.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
@@ -110,6 +155,9 @@ export default function LivePage() {
                     <p className="text-[11px] text-slate-500 truncate">
                       {item.institute_name}{item.course_name ? ` • ${item.course_name}` : ''}
                     </p>
+                    {item.scheduled_at && (
+                      <p className="text-[10px] font-bold text-brand-600 mt-0.5">{item.scheduled_at}</p>
+                    )}
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-brand-600 text-white text-xs font-bold shrink-0">Join Live</span>
@@ -119,7 +167,62 @@ export default function LivePage() {
         </section>
       )}
 
-      {/* Today's Newly Added Videos & PDFs */}
+      {upcomingLive.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-extrabold text-sm text-slate-900">Scheduled Live Classes ({upcomingLive.length})</h2>
+          <div className="space-y-2.5">
+            {upcomingLive.map((item) => (
+              <button
+                key={item.item_key}
+                onClick={() => openFeedItem(item)}
+                className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <LiveStreamIcon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-slate-900 truncate">{item.title}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {item.institute_name}{item.course_name ? ` • ${item.course_name}` : ''}
+                    </p>
+                    {item.scheduled_at && (
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold">
+                        {item.scheduled_at}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold shrink-0">Scheduled</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {directLiveLectures.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-extrabold text-sm text-slate-900">Live Sessions ({directLiveLectures.length})</h2>
+          <div className="space-y-2.5">
+            {directLiveLectures.map((lec) => (
+              <button
+                key={lec.id}
+                onClick={() => openDirectCatalogLecture(lec)}
+                className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                    <VideoPlayIcon className="w-4 h-4 ml-0.5" />
+                  </div>
+                  <p className="font-bold text-sm text-slate-900 truncate">{lec.title}</p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-brand-600 text-white text-xs font-bold shrink-0">Watch</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {todayNew.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-extrabold text-sm text-slate-900">Today&apos;s New Lectures &amp; Notes ({todayNew.length})</h2>
@@ -153,18 +256,31 @@ export default function LivePage() {
         </section>
       )}
 
-      {/* Catalog Live Batches */}
-      {liveBatches.length > 0 && (
+      {(liveBatches.length > 0 || liveInstituteBatches.length > 0) && (
         <section className="space-y-3">
-          <h2 className="font-extrabold text-sm text-slate-900">Live Batches ({liveBatches.length})</h2>
+          <h2 className="font-extrabold text-sm text-slate-900">Live Batches ({liveBatches.length + liveInstituteBatches.length})</h2>
           <div className="space-y-2.5">
             {liveBatches.map((b) => (
-              <button key={b.id} onClick={() => openCatalogBatch(b)} className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left">
+              <button key={`cat-${b.id}`} onClick={() => openCatalogBatch(b)} className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
                     <LiveStreamIcon className="w-5 h-5" />
                   </div>
                   <span className="font-bold text-sm text-slate-900 truncate">{b.name}</span>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-brand-600 text-white text-xs font-bold shrink-0">Open</span>
+              </button>
+            ))}
+            {liveInstituteBatches.map((b) => (
+              <button key={`inst-${b.session_id}-${b.course_id}`} onClick={() => openLiveBatch(b)} className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                    <LiveStreamIcon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-slate-900 truncate">{b.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{b.institute_name}</p>
+                  </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-brand-600 text-white text-xs font-bold shrink-0">Open</span>
               </button>
@@ -175,9 +291,9 @@ export default function LivePage() {
 
       {!hasAny && (
         <div className="ed-card rounded-3xl p-8 text-center space-y-2.5">
-          <p className="font-bold text-sm text-slate-900">No live classes or new uploads yet today</p>
-          <p className="text-xs text-slate-500">Auto-sync runs automatically during class hours. Explore recorded lectures in your Batches.</p>
-          <button onClick={() => navigate('batch')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">Open Batches</button>
+          <p className="font-bold text-sm text-slate-900">No live or scheduled classes right now</p>
+          <p className="text-xs text-slate-500">Auto-sync checks for scheduled &amp; live classes automatically. Explore recorded lectures in your Courses.</p>
+          <button onClick={() => navigate('batch')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">Open Courses</button>
         </div>
       )}
     </div>

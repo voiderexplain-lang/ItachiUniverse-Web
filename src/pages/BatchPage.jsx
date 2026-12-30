@@ -169,7 +169,7 @@ export default function BatchPage() {
   );
 
   const filteredAdminLive = useMemo(
-    () => adminLiveBatches.filter((b) => !q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q)),
+    () => adminLiveBatches.filter((b) => (!b.parent_batch_id || Number(b.parent_batch_id) <= 0) && (!q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q))),
     [adminLiveBatches, q]
   );
 

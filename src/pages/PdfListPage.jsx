@@ -1,13 +1,38 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { BackArrowIcon, StudyMaterialIcon, SyllabusIcon } from '../components/CustomIcons';
+import { BackArrowIcon, PdfDocIcon, StudyMaterialIcon, SyllabusIcon } from '../components/CustomIcons';
 
 export default function PdfListPage({ mode = 'notes' }) {
-  const { catalogBatches, navigate, openCatalogBatch } = useApp();
+  const { catalogBatches, navigate, openCatalogBatch, setPdfPreview, isPremium, isAdmin, setPremiumModalOpen } = useApp();
   const isSyllabus = mode === 'syllabus';
   const targetCat = isSyllabus ? 'syllabus' : 'notes';
-  const items = catalogBatches.filter((b) => String(b.category || '').toLowerCase() === targetCat);
+
+  const directPdfs = [];
+  const folders = [];
+  catalogBatches.forEach((b) => {
+    const cat = String(b.category || '').toLowerCase();
+    const matches = isSyllabus ? cat === 'syllabus' : (cat === 'notes' || cat === 'study_material');
+    if (!matches) return;
+    if (String(b.name || '').startsWith('__direct__')) {
+      (b.lectures || []).forEach((l) => directPdfs.push(l));
+    } else {
+      folders.push(b);
+    }
+  });
+
   const Icon = isSyllabus ? SyllabusIcon : StudyMaterialIcon;
+
+  const openDirect = (lec) => {
+    if (!lec.free && !isPremium && !isAdmin) {
+      setPremiumModalOpen(true);
+      return;
+    }
+    if (lec.has_pdf) {
+      setPdfPreview({ source: 'catalog', lectureId: String(lec.id), title: lec.title });
+    } else if (lec.has_video) {
+      navigate('lesson', { source: 'catalog', courseId: targetCat, courseTitle: isSyllabus ? 'Syllabus' : 'Study Material', itemId: String(lec.id), itemTitle: lec.title, playlist: [], attachedPdfs: [], returnRoute: mode });
+    }
+  };
 
   return (
     <div className="max-w-3xl mx-auto space-y-5 animate-fade-in">
@@ -21,9 +46,25 @@ export default function PdfListPage({ mode = 'notes' }) {
         </div>
       </div>
 
-      {items.length > 0 ? (
+      {directPdfs.length > 0 && (
+        <div className="space-y-2.5">
+          {directPdfs.map((l) => (
+            <button key={l.id} onClick={() => openDirect(l)} className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                  <PdfDocIcon className="w-5 h-5" />
+                </div>
+                <span className="font-bold text-sm text-slate-900 truncate">{l.title}</span>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-brand-50 text-brand-600 text-xs font-bold shrink-0">Open</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {folders.length > 0 && (
         <div className="space-y-3">
-          {items.map((b) => (
+          {folders.map((b) => (
             <button key={b.id} onClick={() => openCatalogBatch(b)} className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
@@ -35,11 +76,13 @@ export default function PdfListPage({ mode = 'notes' }) {
             </button>
           ))}
         </div>
-      ) : (
+      )}
+
+      {!directPdfs.length && !folders.length && (
         <div className="ed-card rounded-3xl p-8 text-center space-y-2.5">
-          <p className="font-bold text-sm text-slate-900">No {isSyllabus ? 'syllabus' : 'study material'} folders yet</p>
-          <p className="text-xs text-slate-500">Check inside your Enrolled Batches for attached lecture PDFs.</p>
-          <button onClick={() => navigate('batch')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">Open Batches</button>
+          <p className="font-bold text-sm text-slate-900">No {isSyllabus ? 'syllabus' : 'study material'} files yet</p>
+          <p className="text-xs text-slate-500">Check inside your Courses for attached lecture PDFs.</p>
+          <button onClick={() => navigate('batch')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">Open Courses</button>
         </div>
       )}
     </div>
