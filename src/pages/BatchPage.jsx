@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { apiRequest, buildUserTxtDownloadUrl } from '../api/client';
-import { nativeDownload } from '../utils/nativeBridge';
 import {
   ChevronRightIcon,
   CloseIcon,
@@ -166,10 +164,11 @@ export default function BatchPage() {
     openCatalogBatch,
     openLiveBatch,
     openAuthGate,
-    notify,
+    userExtractStates: extractStates,
+    startPersonalTxtExtract: handleExtractPersonalBatch,
+    downloadPersonalTxt: handleDownloadPersonalTxt,
     navigate
   } = useApp();
-  const [extractStates, setExtractStates] = useState({});
 
   const [viewMode, setViewMode] = useState(['all', 'enrolled', 'personal'].includes(params?.viewMode) ? params.viewMode : 'enrolled');
   const [query, setQuery] = useState('');
@@ -180,80 +179,6 @@ export default function BatchPage() {
       setViewMode(params.viewMode);
     }
   }, [params?.viewMode]);
-
-  const handleExtractPersonalBatch = async (batch) => {
-    const key = `${batch.session_id}:${batch.course_id}`;
-    setExtractStates((prev) => ({ ...prev, [key]: { status: 'running' } }));
-    try {
-      const res = await apiRequest('/api/user/institutes/extract/start', {
-        method: 'POST',
-        body: JSON.stringify({
-          session_id: batch.session_id,
-          course_id: String(batch.course_id),
-          course_name: batch.name || '',
-          fw_hint: String(batch.folder_wise_course ?? '1')
-        })
-      });
-      const jobId = res?.job_id;
-      if (!jobId) throw new Error('Could not start extraction');
-      notify('Extracting video & PDF links...');
-
-      const poll = async () => {
-        try {
-          const st = await apiRequest(`/api/user/institutes/extract/status/${encodeURIComponent(jobId)}`);
-          if (st?.status === 'done') {
-            setExtractStates((prev) => ({
-              ...prev,
-              [key]: {
-                status: 'done',
-                jobId,
-                percent: 100,
-                filename: st.filename || 'batch.txt',
-                totalLinks: st.total_links || 0,
-                videoCount: st.video_count || 0,
-                pdfCount: st.pdf_count || 0,
-                foldersScanned: st.folders_scanned || 0
-              }
-            }));
-            notify(`TXT ready (${st.total_links || 0} links)`);
-          } else if (st?.status === 'error') {
-            setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: st.error || 'Extraction failed' } }));
-            notify(st.error || 'Extraction failed');
-          } else {
-            setExtractStates((prev) => ({
-              ...prev,
-              [key]: {
-                status: 'running',
-                jobId,
-                phase: st?.phase || 'scanning_folders',
-                percent: Number(st?.percent || 2),
-                currentFolder: st?.current_folder || '',
-                currentItem: st?.current_item || '',
-                foldersScanned: Number(st?.folders_scanned || 0),
-                itemsDone: Number(st?.items_done || 0),
-                itemsTotal: Number(st?.items_total || 0),
-                videoCount: Number(st?.video_count || 0),
-                pdfCount: Number(st?.pdf_count || 0)
-              }
-            }));
-            setTimeout(poll, 1200);
-          }
-        } catch {
-          setTimeout(poll, 2200);
-        }
-      };
-      setTimeout(poll, 1000);
-    } catch (err) {
-      setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: err.message } }));
-      notify(err.message || 'Extraction failed');
-    }
-  };
-
-  const handleDownloadPersonalTxt = (jobId, filename) => {
-    const url = buildUserTxtDownloadUrl(jobId);
-    nativeDownload(url, filename || 'batch.txt');
-    notify(`Downloading ${filename || 'batch.txt'}`);
-  };
 
   const allCourseCatalog = useMemo(
     () => catalogBatches

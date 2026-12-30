@@ -5,9 +5,10 @@ import {
   getStudentToken,
   setAdminToken,
   setStudentToken,
-  setUnauthorizedHandler
+  setUnauthorizedHandler,
+  buildUserTxtDownloadUrl
 } from '../api/client';
-import { getDeviceId, isNativeApp, nativeToast } from '../utils/nativeBridge';
+import { getDeviceId, isNativeApp, nativeDownload, nativeToast } from '../utils/nativeBridge';
 
 const AppContext = createContext(null);
 
@@ -90,6 +91,8 @@ export function AppProvider({ children }) {
   const [playbackPositions, setPlaybackPositions] = useState(() => readStorage('itachi_playback_positions', {}));
   const [lastWatched, setLastWatched] = useState(() => readStorage('itachi_last_watched', null));
   const [downloadsHistory, setDownloadsHistory] = useState(() => readStorage('itachi_downloads', []));
+  const [userExtractStates, setUserExtractStates] = useState(() => readStorage('itachi_user_txt_jobs', {}));
+  const extractPollTimersRef = useRef({});
   const [prefs, setPrefs] = useState(() => {
     const saved = readStorage('itachi_prefs', {});
     return {
@@ -256,6 +259,7 @@ export function AppProvider({ children }) {
   useEffect(() => { try { localStorage.setItem('itachi_playback_positions', JSON.stringify(playbackPositions)); } catch {} }, [playbackPositions]);
   useEffect(() => { try { if (lastWatched) localStorage.setItem('itachi_last_watched', JSON.stringify(lastWatched)); } catch {} }, [lastWatched]);
   useEffect(() => { try { localStorage.setItem('itachi_downloads', JSON.stringify(downloadsHistory)); } catch {} }, [downloadsHistory]);
+  useEffect(() => { try { localStorage.setItem('itachi_user_txt_jobs', JSON.stringify(userExtractStates)); } catch {} }, [userExtractStates]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -275,10 +279,10 @@ export function AppProvider({ children }) {
       const calls = [
         apiRequest('/catalog', { skipAuthTrigger: true }),
         apiRequest('/announce', { skipAuthTrigger: true }),
-        apiRequest('/api/user/access', { skipAuthTrigger: true })
+        apiRequest('/api/user/access', { skipAuthTrigger: true }),
+        apiRequest(`/api/batches/live?refresh=${refresh ? 'true' : 'false'}`, { skipAuthTrigger: true })
       ];
       if (!inDemo) {
-        calls.push(apiRequest(`/api/batches/live?refresh=${refresh ? 'true' : 'false'}`, { skipAuthTrigger: true }));
         calls.push(apiRequest('/api/live/feed', { skipAuthTrigger: true }));
       }
       const results = await Promise.allSettled(calls);
@@ -589,6 +593,157 @@ export function AppProvider({ children }) {
     return raw ? `https://t.me/${raw}` : 'https://t.me/ItachiUniverseBot';
   })();
 
+
+  const pollUserExtractJob = useCallback((key, jobId) => {
+    if (!jobId) return;
+    if (extractPollTimersRef.current[key]) {
+      clearTimeout(extractPollTimersRef.current[key]);
+      delete extractPollTimersRef.current[key];
+    }
+    const tick = async () => {
+      try {
+        const st = await apiRequest(`/api/user/institutes/extract/status/${encodeURIComponent(jobId)}`, { skipAuthTrigger: true });
+        if (st?.status === 'done') {
+          setUserExtractStates((prev) => ({
+            ...prev,
+            [key]: {
+              status: 'done',
+              jobId,
+              percent: 100,
+              filename: st.filename || 'batch.txt',
+              totalLinks: st.total_links || 0,
+              videoCount: st.video_count || 0,
+              pdfCount: st.pdf_count || 0,
+              foldersScanned: st.folders_scanned || 0,
+              encrypted: Boolean(st.encrypted)
+            }
+          }));
+          notify(`Encrypted TXT ready (${st.total_links || 0} links)`);
+          delete extractPollTimersRef.current[key];
+        } else if (st?.status === 'error') {
+          setUserExtractStates((prev) => ({
+            ...prev,
+            [key]: { status: 'error', jobId, error: st.error || 'Extraction failed' }
+          }));
+          notify(st.error || 'Extraction failed');
+          delete extractPollTimersRef.current[key];
+        } else {
+          setUserExtractStates((prev) => ({
+            ...prev,
+            [key]: {
+              status: 'running',
+              jobId,
+              phase: st?.phase || 'scanning_folders',
+              percent: Number(st?.percent || 2),
+              currentFolder: st?.current_folder || '',
+              currentItem: st?.current_item || '',
+              foldersScanned: Number(st?.folders_scanned || 0),
+              itemsDone: Number(st?.items_done || 0),
+              itemsTotal: Number(st?.items_total || 0),
+              videoCount: Number(st?.video_count || 0),
+              pdfCount: Number(st?.pdf_count || 0)
+            }
+          }));
+          extractPollTimersRef.current[key] = setTimeout(tick, 1200);
+        }
+      } catch (err) {
+        if (err?.status === 404) {
+          setUserExtractStates((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          });
+          delete extractPollTimersRef.current[key];
+          return;
+        }
+        extractPollTimersRef.current[key] = setTimeout(tick, 2500);
+      }
+    };
+    extractPollTimersRef.current[key] = setTimeout(tick, 900);
+  }, [notify]);
+
+  const startPersonalTxtExtract = useCallback(async (batch) => {
+    const key = `${batch.session_id}:${batch.course_id}`;
+    setUserExtractStates((prev) => ({
+      ...prev,
+      [key]: { status: 'running', percent: 2, phase: 'scanning_folders', currentFolder: 'Root' }
+    }));
+    try {
+      const res = await apiRequest('/api/user/institutes/extract/start', {
+        method: 'POST',
+        skipAuthTrigger: true,
+        body: JSON.stringify({
+          session_id: batch.session_id,
+          course_id: String(batch.course_id),
+          course_name: batch.name || '',
+          fw_hint: String(batch.folder_wise_course ?? '1')
+        })
+      });
+      const jobId = res?.job_id;
+      if (!jobId) throw new Error('Could not start extraction');
+      setUserExtractStates((prev) => ({
+        ...prev,
+        [key]: { ...(prev[key] || {}), status: 'running', jobId, percent: Number(res.percent || 2), filename: res.filename || 'batch.txt' }
+      }));
+      notify('Extracting encrypted TXT...');
+      pollUserExtractJob(key, jobId);
+    } catch (err) {
+      setUserExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: err.message || 'Extraction failed' } }));
+      notify(err.message || 'Extraction failed');
+    }
+  }, [notify, pollUserExtractJob]);
+
+  const downloadPersonalTxt = useCallback((jobId, filename) => {
+    const url = buildUserTxtDownloadUrl(jobId);
+    nativeDownload(url, filename || 'batch.txt');
+    notify(`Downloading ${filename || 'batch.txt'}`);
+  }, [notify]);
+
+  // Resume any running jobs & sync server-side jobs on mount so Back -> Home NEVER loses extracted TXT!
+  useEffect(() => {
+    const saved = readStorage('itachi_user_txt_jobs', {});
+    Object.entries(saved).forEach(([k, val]) => {
+      if (val?.status === 'running' && val?.jobId) {
+        pollUserExtractJob(k, val.jobId);
+      }
+    });
+    (async () => {
+      try {
+        const res = await apiRequest('/api/user/institutes/extract/list', { skipAuthTrigger: true });
+        if (Array.isArray(res?.jobs)) {
+          setUserExtractStates((prev) => {
+            const next = { ...prev };
+            res.jobs.forEach((j) => {
+              const k = `${j.session_id}:${j.course_id}`;
+              next[k] = {
+                status: j.status,
+                jobId: j.job_id,
+                phase: j.phase || '',
+                percent: Number(j.percent || (j.status === 'done' ? 100 : 2)),
+                currentFolder: j.current_folder || '',
+                currentItem: j.current_item || '',
+                foldersScanned: Number(j.folders_scanned || 0),
+                itemsDone: Number(j.items_done || 0),
+                itemsTotal: Number(j.items_total || 0),
+                filename: j.filename || 'batch.txt',
+                totalLinks: Number(j.total_links || 0),
+                videoCount: Number(j.video_count || 0),
+                pdfCount: Number(j.pdf_count || 0),
+                encrypted: Boolean(j.encrypted)
+              };
+              if (j.status === 'running') pollUserExtractJob(k, j.job_id);
+            });
+            return next;
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      Object.values(extractPollTimersRef.current).forEach((t) => clearTimeout(t));
+      extractPollTimersRef.current = {};
+    };
+  }, [pollUserExtractJob]);
+
   const hasBatchAccess = useCallback((batchId) => {
     if (isAdmin) return true;
     if (!isPremium) return false;
@@ -616,7 +771,7 @@ export function AppProvider({ children }) {
         showSplash, setShowSplash,
         pdfPreview, setPdfPreview, toast, notify,
         watchedIds, markWatched, playbackPositions, savePlaybackPosition, lastWatched,
-        prefs, setPrefs, downloadsHistory, recordDownload, clearDownloadsHistory,
+        prefs, setPrefs, downloadsHistory, recordDownload, clearDownloadsHistory, userExtractStates, startPersonalTxtExtract, downloadPersonalTxt,
         pushModalBackHandler, popModalBackHandler, registerFolderBackHandler, pushFolderHistory
       }}
     >

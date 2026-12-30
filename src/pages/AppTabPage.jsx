@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { apiRequest, buildUserTxtDownloadUrl } from '../api/client';
-import { nativeDownload } from '../utils/nativeBridge';
+import { apiRequest } from '../api/client';
 import { formatProfileName, getHostLabel } from '../utils/formatters';
 import {
   CheckmarkIcon,
@@ -23,9 +22,9 @@ const CHUNK_SIZE = 40;
 export default function AppTabPage() {
   const {
     navigate, fetchCourses, notify, personalLiveBatches, openLiveBatch,
+    userExtractStates: extractStates, startPersonalTxtExtract: handleExtractBatch, downloadPersonalTxt: handleDownloadTxt,
     pushModalBackHandler, popModalBackHandler
   } = useApp();
-  const [extractStates, setExtractStates] = useState({});
 
   const [section, setSection] = useState('appx'); // appx | platforms
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -121,7 +120,7 @@ export default function AppTabPage() {
 
   const loadMine = useCallback(async () => {
     try {
-      const res = await apiRequest('/api/user/institutes/mine');
+      const res = await apiRequest('/api/user/institutes/mine', { skipAuthTrigger: true });
       setMySessions(Array.isArray(res?.sessions) ? res.sessions : []);
     } catch {}
   }, []);
@@ -129,7 +128,7 @@ export default function AppTabPage() {
   const loadPlatforms = useCallback(async () => {
     setPlatLoading(true);
     try {
-      const res = await apiRequest('/api/platforms');
+      const res = await apiRequest('/api/platforms', { skipAuthTrigger: true });
       setPlatforms(Array.isArray(res?.platforms) ? res.platforms : []);
     } catch (err) {
       notify(err.message || 'Failed to load platforms');
@@ -148,7 +147,7 @@ export default function AppTabPage() {
     }
     try {
       const qs = new URLSearchParams({ q: qVal || '', offset: String(offsetVal), limit: String(CHUNK_SIZE) });
-      const res = await apiRequest(`/api/appx/directory?${qs.toString()}`);
+      const res = await apiRequest(`/api/appx/directory?${qs.toString()}`, { skipAuthTrigger: true });
       const list = Array.isArray(res?.apps) ? res.apps : [];
       const total = Number(res?.total ?? list.length);
       const nextOff = Number(res?.next_offset ?? (offsetVal + list.length));
@@ -331,80 +330,6 @@ export default function AppTabPage() {
     } finally {
       setPlatBusy(false);
     }
-  };
-
-  const handleExtractBatch = async (batch) => {
-    const key = `${batch.session_id}:${batch.course_id}`;
-    setExtractStates((prev) => ({ ...prev, [key]: { status: 'running' } }));
-    try {
-      const res = await apiRequest('/api/user/institutes/extract/start', {
-        method: 'POST',
-        body: JSON.stringify({
-          session_id: batch.session_id,
-          course_id: String(batch.course_id),
-          course_name: batch.name || '',
-          fw_hint: String(batch.folder_wise_course ?? '1')
-        })
-      });
-      const jobId = res?.job_id;
-      if (!jobId) throw new Error('Could not start extraction');
-      notify('Extracting video & PDF links...');
-
-      const poll = async () => {
-        try {
-          const st = await apiRequest(`/api/user/institutes/extract/status/${encodeURIComponent(jobId)}`);
-          if (st?.status === 'done') {
-            setExtractStates((prev) => ({
-              ...prev,
-              [key]: {
-                status: 'done',
-                jobId,
-                percent: 100,
-                filename: st.filename || 'batch.txt',
-                totalLinks: st.total_links || 0,
-                videoCount: st.video_count || 0,
-                pdfCount: st.pdf_count || 0,
-                foldersScanned: st.folders_scanned || 0
-              }
-            }));
-            notify(`TXT ready (${st.total_links || 0} links)`);
-          } else if (st?.status === 'error') {
-            setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: st.error || 'Extraction failed' } }));
-            notify(st.error || 'Extraction failed');
-          } else {
-            setExtractStates((prev) => ({
-              ...prev,
-              [key]: {
-                status: 'running',
-                jobId,
-                phase: st?.phase || 'scanning_folders',
-                percent: Number(st?.percent || 2),
-                currentFolder: st?.current_folder || '',
-                currentItem: st?.current_item || '',
-                foldersScanned: Number(st?.folders_scanned || 0),
-                itemsDone: Number(st?.items_done || 0),
-                itemsTotal: Number(st?.items_total || 0),
-                videoCount: Number(st?.video_count || 0),
-                pdfCount: Number(st?.pdf_count || 0)
-              }
-            }));
-            setTimeout(poll, 1200);
-          }
-        } catch {
-          setTimeout(poll, 2200);
-        }
-      };
-      setTimeout(poll, 1000);
-    } catch (err) {
-      setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: err.message } }));
-      notify(err.message || 'Extraction failed');
-    }
-  };
-
-  const handleDownloadTxt = (jobId, filename) => {
-    const url = buildUserTxtDownloadUrl(jobId);
-    nativeDownload(url, filename || 'batch.txt');
-    notify(`Downloading ${filename || 'batch.txt'}`);
   };
 
   const handleDeleteMySession = async (sessionId) => {
