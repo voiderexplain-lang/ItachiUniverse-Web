@@ -139,6 +139,7 @@ export function normalizeFolderItem(raw = {}) {
     pdf_url: raw.pdf_url || '',
     pdf_candidates: Array.isArray(raw.pdf_candidates) ? raw.pdf_candidates : [],
     image_url: raw.image_url || '',
-    url: raw.url || ''
+    url: raw.url || '',
+    link_kind: raw.link_kind || ''
   };
 }

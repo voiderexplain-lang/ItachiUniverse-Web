@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { apiRequest, buildCatalogPdfUrl, buildLiveImageUrl, buildLivePdfUrl, normalizeFolderItem } from '../api/client';
 import { cleanPdfFilename } from '../utils/formatters';
-import { nativeDownload } from '../utils/nativeBridge';
+import { nativeDownload, nativeOpenExternal } from '../utils/nativeBridge';
 import {
   BackArrowIcon,
   CloseIcon,
@@ -11,6 +11,7 @@ import {
   ChevronRightIcon,
   DownloadIcon,
   FolderIcon,
+  GlobeIcon,
   PdfDocIcon,
   RefreshIcon,
   VideoPlayIcon
@@ -399,6 +400,40 @@ export default function CourseDetailPage() {
                       <DownloadIcon className="w-3.5 h-3.5" /> Save
                     </button>
                   </div>
+                </div>
+              );
+            }
+
+            if (item.type === 'LINK' && item.url) {
+              const kind = String(item.link_kind || '').toLowerCase();
+              const meta = kind === 'whatsapp'
+                ? { label: 'WhatsApp Group', btn: 'Join / Open', bg: 'bg-emerald-50 text-emerald-700', btnCls: 'bg-emerald-600 hover:bg-emerald-700 text-white' }
+                : kind === 'telegram'
+                  ? { label: 'Telegram Link', btn: 'Open Telegram', bg: 'bg-sky-50 text-sky-700', btnCls: 'bg-sky-600 hover:bg-sky-700 text-white' }
+                  : kind === 'meet'
+                    ? { label: 'Live Meeting', btn: 'Join Now', bg: 'bg-violet-50 text-violet-700', btnCls: 'bg-violet-600 hover:bg-violet-700 text-white' }
+                    : kind === 'form'
+                      ? { label: 'Form / Quiz Link', btn: 'Open Form', bg: 'bg-amber-50 text-amber-700', btnCls: 'bg-amber-600 hover:bg-amber-700 text-white' }
+                      : { label: 'External Link', btn: 'Open Link', bg: 'bg-brand-50 text-brand-700', btnCls: 'bg-brand-600 hover:bg-brand-700 text-white' };
+
+              return (
+                <div key={`lnk-${item.id}`} className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 border border-slate-200/80">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${meta.bg}`}>
+                      <GlobeIcon className="w-6 h-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm sm:text-[15px] text-slate-900 line-clamp-2">{item.title}</p>
+                      <p className="text-[11px] font-semibold text-slate-500 truncate">{meta.label}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => nativeOpenExternal(item.url)}
+                    className={`px-3.5 py-2 rounded-full text-xs font-extrabold shrink-0 shadow-sm active:scale-95 transition ${meta.btnCls}`}
+                  >
+                    {meta.btn}
+                  </button>
                 </div>
               );
             }
