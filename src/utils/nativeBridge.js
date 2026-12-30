@@ -87,3 +87,13 @@ export function setNativeScreenSecure(enabled) {
     }
   } catch {}
 }
+
+export function getDeviceModel() {
+  try {
+    if (window.ItachiNative && typeof window.ItachiNative.deviceModel === 'function') {
+      const m = String(window.ItachiNative.deviceModel() || '').trim();
+      if (m) return m;
+    }
+  } catch {}
+  return '';
+}

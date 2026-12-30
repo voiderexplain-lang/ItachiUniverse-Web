@@ -8,7 +8,7 @@ import {
   setUnauthorizedHandler,
   buildUserTxtDownloadUrl
 } from '../api/client';
-import { getDeviceId, isNativeApp, nativeDownload, nativeToast } from '../utils/nativeBridge';
+import { getDeviceId, getDeviceModel, isNativeApp, nativeDownload, nativeToast } from '../utils/nativeBridge';
 
 const AppContext = createContext(null);
 
@@ -330,13 +330,22 @@ export function AppProvider({ children }) {
         if (active && cfg && typeof cfg === 'object') setAppConfig(cfg);
       } catch {}
 
-      try {
-        await apiRequest('/device/register', {
-          method: 'POST',
-          body: JSON.stringify({ device_id: deviceId, app_ver: '2.1-portal' }),
-          skipAuthTrigger: true
-        });
-      } catch {}
+      if (isNativeApp()) {
+        const realModel = getDeviceModel();
+        if (realModel) {
+          try {
+            await apiRequest('/device/register', {
+              method: 'POST',
+              body: JSON.stringify({
+                device_id: deviceId,
+                model: realModel,
+                app_ver: '2.2-portal-apk'
+              }),
+              skipAuthTrigger: true
+            });
+          } catch {}
+        }
+      }
 
       const hasAdmin = Boolean(getAdminToken());
       const hasStudent = Boolean(getStudentToken());
