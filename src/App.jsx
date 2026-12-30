@@ -1,364 +1,79 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { API_BASE, apiFetch } from "./api.js";
-import AppShell from "./components/AppShell.jsx";
-import DownloadApkModal from "./components/DownloadApkModal.jsx";
-import PdfModal from "./components/PdfModal.jsx";
-import VideoPreviewModal from "./components/VideoPreviewModal.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
-import HomePage from "./pages/HomePage.jsx";
-import FolderPage from "./pages/FolderPage.jsx";
-import CategoryPage from "./pages/CategoryPage.jsx";
-import DownloaderPage from "./pages/DownloaderPage.jsx";
-import SettingsPage from "./pages/SettingsPage.jsx";
-import AboutPage from "./pages/AboutPage.jsx";
+import React from 'react';
+import { AppProvider, useApp } from './context/AppContext';
+import SplashScreen from './components/SplashScreen';
+import PinGate from './components/PinGate';
+import Header from './components/Header';
+import FloatingDock from './components/FloatingDock';
+import PdfModal from './components/PdfModal';
+import Toast from './components/Toast';
+import HomePage from './pages/HomePage';
+import BatchPage from './pages/BatchPage';
+import CourseDetailPage from './pages/CourseDetailPage';
+import LessonPlayerPage from './pages/LessonPlayerPage';
+import AppTabPage from './pages/AppTabPage';
+import LivePage from './pages/LivePage';
+import TestsPage from './pages/TestsPage';
+import PdfListPage from './pages/PdfListPage';
+import NoticesPage from './pages/NoticesPage';
+import SettingPage from './pages/SettingPage';
+import AdminPage from './pages/AdminPage';
 
-function loadStoredUser() {
-  try {
-    const raw = localStorage.getItem("itachi_web_user");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
+function RouterView() {
+  const { route } = useApp();
+  switch (route) {
+    case 'batch': return <BatchPage />;
+    case 'course':
+    case 'subject':
+    case 'chapter': return <CourseDetailPage />;
+    case 'lesson': return <LessonPlayerPage />;
+    case 'app': return <AppTabPage />;
+    case 'live': return <LivePage />;
+    case 'tests': return <TestsPage />;
+    case 'notes': return <PdfListPage mode="notes" />;
+    case 'syllabus': return <PdfListPage mode="syllabus" />;
+    case 'notices': return <NoticesPage />;
+    case 'setting': return <SettingPage />;
+    case 'admin': return <AdminPage />;
+    default: return <HomePage />;
   }
 }
 
-export default function App() {
-  const nav = useNavigate();
-
-  const [user, setUser] = useState(loadStoredUser);
-  const [theme, setTheme] = useState(() => localStorage.getItem("itachi_theme") || "dark");
-  const [accent, setAccent] = useState(() => localStorage.getItem("itachi_accent") || "crimson");
-
-  const [config, setConfig] = useState({ app_name: "Itachi Universe", downloader_enabled: true });
-  const [batches, setBatches] = useState([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(false);
-  const [catalogError, setCatalogError] = useState("");
-  const [announce, setAnnounce] = useState(null);
-  const [about, setAbout] = useState(null);
-
-  const [toast, setToast] = useState("");
-  const [apkPopup, setApkPopup] = useState(null);
-  const [pdfModal, setPdfModal] = useState(null);
-  const [videoPreview, setVideoPreview] = useState(null);
-
-  const showToast = useCallback((msg) => {
-    setToast(msg);
-  }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(""), 2800);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  // Apply Material 3 theme & accent classes to document.body
-  useEffect(() => {
-    document.body.className = `theme-${theme} accent-${accent}`;
-    localStorage.setItem("itachi_theme", theme);
-    localStorage.setItem("itachi_accent", accent);
-  }, [theme, accent]);
-
-  const loadConfig = useCallback(async () => {
-    try {
-      const cfg = await apiFetch("GET", "/app-config");
-      if (cfg && typeof cfg === "object") {
-        setConfig((prev) => ({ ...prev, ...cfg }));
-      }
-    } catch {
-      // Keep default config
-    }
-  }, []);
-
-  const loadCatalog = useCallback(async () => {
-    setLoadingCatalog(true);
-    setCatalogError("");
-    try {
-      const [catRes, annRes, abtRes] = await Promise.allSettled([
-        apiFetch("GET", "/catalog"),
-        apiFetch("GET", "/announce"),
-        apiFetch("GET", "/about"),
-      ]);
-
-      if (catRes.status === "fulfilled") {
-        const list = Array.isArray(catRes.value?.batches)
-          ? catRes.value.batches
-          : Array.isArray(catRes.value)
-          ? catRes.value
-          : [];
-        setBatches(list);
-      } else {
-        setCatalogError(catRes.reason?.message || "Could not load batches.");
-      }
-
-      if (annRes.status === "fulfilled" && annRes.value) {
-        setAnnounce(annRes.value);
-      }
-      if (abtRes.status === "fulfilled" && abtRes.value) {
-        setAbout(abtRes.value);
-      }
-    } finally {
-      setLoadingCatalog(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadConfig();
-  }, [loadConfig]);
-
-  useEffect(() => {
-    loadCatalog();
-  }, [user, loadCatalog]);
-
-  const handleAuthSuccess = useCallback((u) => {
-    setUser(u);
-    localStorage.setItem("itachi_web_user", JSON.stringify(u));
-  }, []);
-
-  const handleLogout = useCallback(() => {
-    setUser(null);
-    localStorage.removeItem("itachi_web_user");
-    setApkPopup(null);
-    setPdfModal(null);
-    setVideoPreview(null);
-    showToast("Signed out.");
-    nav("/", { replace: true });
-  }, [nav, showToast]);
-
-  const handlePlayLecture = useCallback(
-    async (lec) => {
-      if (!lec) return;
-      // Play FREE lectures via backend /play/{id}/streams (AES-256 encrypted Cloudflare Worker / direct streams — NO YouTube iframe!)
-      if (lec.free) {
-        showToast("Loading video...");
-        try {
-          const res = await apiFetch("GET", `/play/${lec.id}/streams`);
-          if (res?.kind === "stream") {
-            setVideoPreview({
-              title: lec.title || "Free Lecture",
-              url: `${API_BASE}/media/${lec.id}/video`,
-              kind: "video",
-              encrypted: true,
-              streams: [],
-            });
-            return;
-          }
-          const streams = Array.isArray(res?.streams) ? res.streams : [];
-          const primaryUrl = res?.url || (streams[0]?.url || "");
-          if (primaryUrl || streams.length > 0) {
-            setVideoPreview({
-              title: lec.title || "Free Lecture",
-              url: primaryUrl,
-              audioUrl: res?.audio_url || "",
-              kind:
-                res?.kind === "hls" || primaryUrl.toLowerCase().includes(".m3u8")
-                  ? "hls"
-                  : "video",
-              encrypted: Boolean(res?.encrypted),
-              streams,
-            });
-            return;
-          }
-          showToast("Video is unavailable right now.");
-          return;
-        } catch (err) {
-          if (err?.status !== 403) {
-            showToast(err?.message || "Could not load video.");
-            return;
-          }
-        }
-      }
-      // Paid / App-only lecture -> Show Download App Popup
-      setApkPopup({
-        title: lec?.title || "Lecture Video",
-        lecture: lec || null,
-      });
-    },
-    [showToast]
-  );
-
-  const handleOpenPdf = useCallback(
-    async (lec) => {
-      if (!lec?.id) return;
-      showToast("Opening PDF notes...");
-      try {
-        const res = await apiFetch("GET", `/play/${lec.id}/pdf`);
-        const url =
-          res?.kind === "link" && res?.url
-            ? res.url
-            : `${API_BASE}/media/${lec.id}/pdf`;
-        setPdfModal({ title: lec.title || "PDF Notes", url });
-      } catch (err) {
-        if (err?.status === 403) {
-          showToast("This PDF is available inside the Android App.");
-          setApkPopup({
-            title: lec.title || "Premium PDF Notes",
-            lecture: lec,
-          });
-        } else {
-          showToast(err?.message || "Could not open PDF notes.");
-        }
-      }
-    },
-    [showToast]
-  );
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  }, []);
-
-  const appName = config?.app_name || "Itachi Universe";
-  const showDownloader = false;
+function AppShell() {
+  const { authChecked, authenticated } = useApp();
 
   return (
-    <>
-      <Routes>
-        <Route
-          path="/login"
-          element={
-            user ? (
-              <Navigate to="/" replace />
+    <div className="min-h-screen bg-[#FAF7F7] text-[#0F172A] pb-24 md:pb-12">
+      <SplashScreen />
+      {authChecked && !authenticated ? (
+        <PinGate />
+      ) : (
+        <>
+          <Header />
+          <main className="max-w-5xl mx-auto px-4 sm:px-5 py-5 sm:py-6">
+            {!authChecked ? (
+              <div className="space-y-4">
+                <div className="h-12 w-52 rounded-2xl skeleton" />
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className="h-28 rounded-3xl skeleton" />)}
+                </div>
+              </div>
             ) : (
-              <LoginPage
-                appName={appName}
-                onAuthSuccess={handleAuthSuccess}
-                showToast={showToast}
-              />
-            )
-          }
-        />
+              <RouterView />
+            )}
+          </main>
+          <FloatingDock />
+          <PdfModal />
+        </>
+      )}
+      <Toast />
+    </div>
+  );
+}
 
-        <Route
-          path="/"
-          element={
-            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-              <HomePage
-                mode="home"
-                user={user}
-                appName={appName}
-                batches={batches}
-                loadingCatalog={loadingCatalog}
-                catalogError={catalogError}
-                announce={announce}
-                onReloadCatalog={loadCatalog}
-                onPlayLecture={handlePlayLecture}
-                onOpenPdf={handleOpenPdf}
-                onOpenApkPopup={setApkPopup}
-              />
-            </AppShell>
-          }
-        />
-
-        <Route
-          path="/library"
-          element={
-            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-              <HomePage
-                mode="library"
-                user={user}
-                appName={appName}
-                batches={batches}
-                loadingCatalog={loadingCatalog}
-                catalogError={catalogError}
-                announce={announce}
-                onReloadCatalog={loadCatalog}
-                onPlayLecture={handlePlayLecture}
-                onOpenPdf={handleOpenPdf}
-                onOpenApkPopup={setApkPopup}
-              />
-            </AppShell>
-          }
-        />
-
-        <Route
-          path="/category/:catKey"
-          element={
-            <CategoryPage
-              batches={batches}
-              loadingCatalog={loadingCatalog}
-              onPlayLecture={handlePlayLecture}
-              onOpenPdf={handleOpenPdf}
-              onOpenApkPopup={setApkPopup}
-            />
-          }
-        />
-
-        <Route
-          path="/settings"
-          element={
-            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-              <SettingsPage
-                user={user}
-                theme={theme}
-                accent={accent}
-                onToggleTheme={toggleTheme}
-                onChangeAccent={setAccent}
-                onOpenApkPopup={setApkPopup}
-                onLogout={handleLogout}
-              />
-            </AppShell>
-          }
-        />
-
-        <Route
-          path="/about"
-          element={
-            <AppShell user={user} appName={appName} showDownloader={showDownloader} onOpenApkPopup={setApkPopup}>
-              <AboutPage about={about} onOpenApkPopup={setApkPopup} />
-            </AppShell>
-          }
-        />
-
-        <Route
-          path="/batch/:batchId"
-          element={
-            <FolderPage
-              batches={batches}
-              loadingCatalog={loadingCatalog}
-              onPlayLecture={handlePlayLecture}
-              onOpenPdf={handleOpenPdf}
-            />
-          }
-        />
-        <Route
-          path="/batch/:batchId/subject/:subjectId"
-          element={
-            <FolderPage
-              batches={batches}
-              loadingCatalog={loadingCatalog}
-              onPlayLecture={handlePlayLecture}
-              onOpenPdf={handleOpenPdf}
-            />
-          }
-        />
-        <Route
-          path="/batch/:batchId/subject/:subjectId/unit/:unitId"
-          element={
-            <FolderPage
-              batches={batches}
-              loadingCatalog={loadingCatalog}
-              onPlayLecture={handlePlayLecture}
-              onOpenPdf={handleOpenPdf}
-            />
-          }
-        />
-
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-
-      <DownloadApkModal
-        popup={apkPopup}
-        onClose={() => setApkPopup(null)}
-        onOpenPdf={(lec) => {
-          setApkPopup(null);
-          handleOpenPdf(lec);
-        }}
-      />
-
-      <PdfModal pdf={pdfModal} onClose={() => setPdfModal(null)} />
-
-      <VideoPreviewModal video={videoPreview} onClose={() => setVideoPreview(null)} />
-
-      {toast && <div className="toast">{toast}</div>}
-    </>
+export default function App() {
+  return (
+    <AppProvider>
+      <AppShell />
+    </AppProvider>
   );
 }

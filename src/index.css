@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    background-color: #FAF7F7;
+    color: #0F172A;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.dark body {
+    background-color: #0C0A0D;
+    color: #F8FAFC;
+  }
+}
+
+.ed-card {
+  background: #FFFFFF;
+  border: 1px solid #EDE8E8;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.05);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+html.dark .ed-card {
+  background: #171319;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.ed-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -10px rgba(200, 30, 58, 0.14);
+  border-color: #F2CCD2;
+}
+
+.ed-dock {
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(237, 232, 232, 0.95);
+  box-shadow: 0 14px 34px -8px rgba(15, 23, 42, 0.14);
+}
+html.dark .ed-dock {
+  background: rgba(23, 19, 25, 0.88);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+html.no-blur .ed-dock {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: #FFFFFF;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #F3EEEE 25%, #E7DFDF 50%, #F3EEEE 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.25s ease-in-out infinite;
+}
+
+@keyframes pinShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+.animate-shake { animation: pinShake 0.4s ease-in-out; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: fadeIn 0.2s ease-out both; }
+
+/* ==================== CLEAN LOADING SPLASH ANIMATION ==================== */
+@keyframes loaderOrbit {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes loaderBarSlide {
+  0% { transform: translateX(-100%); }
+  60% { transform: translateX(40%); }
+  100% { transform: translateX(180%); }
+}
+
+@keyframes loaderPop {
+  0% { opacity: 0; transform: scale(0.92) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.iu-loader-orbit {
+  animation: loaderOrbit 0.95s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+}
+
+.iu-loader-bar {
+  animation: loaderBarSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.iu-loader-pop {
+  animation: loaderPop 0.35s ease-out both;
+}
+
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

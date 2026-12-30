@@ -1,14 +1,80 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/api/:path*"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/admin/:path*"
+    },
+    {
+      "source": "/play/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/play/:path*"
+    },
+    {
+      "source": "/study/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/study/:path*"
+    },
+    {
+      "source": "/device/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/device/:path*"
+    },
+    {
+      "source": "/tg/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/tg/:path*"
+    },
+    {
+      "source": "/pdf/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/pdf/:path*"
+    },
+    {
+      "source": "/thumb/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/thumb/:path*"
+    },
+    {
+      "source": "/media/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/media/:path*"
+    },
+    {
+      "source": "/web/:path*",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/web/:path*"
+    },
+    {
+      "source": "/catalog",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/catalog"
+    },
+    {
+      "source": "/activate",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/activate"
+    },
+    {
+      "source": "/login",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/login"
+    },
+    {
+      "source": "/me",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/me"
+    },
+    {
+      "source": "/announce",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/announce"
+    },
+    {
+      "source": "/app-config",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/app-config"
+    },
+    {
+      "source": "/health",
+      "destination": "https://pankaj780-itachi-tg-stream.hf.space/health"
+    },
     {
       "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-      ]
+      "destination": "/index.html"
     }
   ]
 }

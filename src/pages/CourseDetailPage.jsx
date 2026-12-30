@@ -1,0 +1,367 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { apiRequest, buildCatalogPdfUrl, buildLivePdfUrl, normalizeFolderItem } from '../api/client';
+import { cleanPdfFilename } from '../utils/formatters';
+import { nativeDownload } from '../utils/nativeBridge';
+import {
+  BackArrowIcon,
+  CheckmarkIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  FolderIcon,
+  PdfDocIcon,
+  RefreshIcon,
+  VideoPlayIcon
+} from '../components/CustomIcons';
+
+function buildCatalogTreeItems(batch, pathSegments = []) {
+  if (!batch) return [];
+  const items = [];
+  if (pathSegments.length === 0) {
+    (batch.subjects || []).forEach((s) => {
+      items.push({ id: `subj:${s.id}`, title: s.name, type: 'FOLDER', _subject: s });
+    });
+    (batch.lectures || []).forEach((l) => {
+      items.push({
+        id: String(l.id),
+        title: l.title,
+        type: l.has_video ? 'VIDEO' : 'PDF',
+        has_pdf: Boolean(l.has_pdf),
+        has_video: Boolean(l.has_video),
+        duration: l.duration ? `${Math.floor(l.duration / 60)}:${String(l.duration % 60).padStart(2, '0')}` : '',
+        source: 'catalog'
+      });
+    });
+    return items;
+  }
+
+  // Inside a subject: split Unit.name by " › " into nested clickable subfolders
+  const subj = pathSegments[0]._subject;
+  if (!subj) return [];
+  const subPath = pathSegments.slice(1).map((n) => n.title);
+  const folderMap = new Map();
+  const directLectures = [];
+
+  if (subPath.length === 0) {
+    (subj.lectures || []).forEach((l) => directLectures.push(l));
+  }
+
+  (subj.units || []).forEach((u) => {
+    const parts = String(u.name || '').split(' › ').map((s) => s.trim()).filter(Boolean);
+    const matchesPrefix = subPath.every((seg, i) => parts[i] === seg);
+    if (!matchesPrefix) return;
+
+    if (parts.length === subPath.length) {
+      (u.lectures || []).forEach((l) => directLectures.push(l));
+    } else {
+      const nextSeg = parts[subPath.length];
+      if (!folderMap.has(nextSeg)) {
+        folderMap.set(nextSeg, { id: `seg:${subPath.join('/')}/${nextSeg}`, title: nextSeg, type: 'FOLDER' });
+      }
+    }
+  });
+
+  folderMap.forEach((f) => items.push(f));
+  directLectures.forEach((l) => {
+    items.push({
+      id: String(l.id),
+      title: l.title,
+      type: l.has_video ? 'VIDEO' : 'PDF',
+      has_pdf: Boolean(l.has_pdf),
+      has_video: Boolean(l.has_video),
+      duration: l.duration ? `${Math.floor(l.duration / 60)}:${String(l.duration % 60).padStart(2, '0')}` : '',
+      source: 'catalog'
+    });
+  });
+  return items;
+}
+
+export default function CourseDetailPage() {
+  const {
+    params, navigate, setPdfPreview, watchedIds, recordDownload, notify,
+    registerFolderBackHandler, pushFolderHistory
+  } = useApp();
+
+  const source = params.source || 'live'; // live | catalog
+  const sessionId = params.sessionId;
+  const courseId = params.courseId;
+  const courseTitle = params.courseTitle || 'Course';
+  const fwHint = params.fwHint ?? '1';
+  const catalogBatch = params.catalogBatch || null;
+
+  const [navStack, setNavStack] = useState([{ id: '-1', title: courseTitle }]);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(source === 'live');
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('ALL');
+
+  const navStackRef = useRef(navStack);
+  useEffect(() => { navStackRef.current = navStack; }, [navStack]);
+
+  const currentNode = navStack[navStack.length - 1];
+  const parentPath = navStack.length > 1
+    ? navStack.slice(0, -1).map((n) => n.title).join(' / ')
+    : 'Enrolled Batches';
+
+  useEffect(() => {
+    setNavStack([{ id: '-1', title: courseTitle }]);
+  }, [courseId, courseTitle, source]);
+
+  useEffect(() => {
+    registerFolderBackHandler(() => {
+      if (navStackRef.current.length > 1) {
+        setFilter('ALL');
+        setNavStack((prev) => prev.slice(0, -1));
+        return true;
+      }
+      return false;
+    });
+    return () => registerFolderBackHandler(null);
+  }, [registerFolderBackHandler]);
+
+  const loadFolder = useCallback(async (parentId, refresh = false) => {
+    if (source === 'catalog') {
+      setLoading(false);
+      setError('');
+      setItems(buildCatalogTreeItems(catalogBatch, navStackRef.current.slice(1)));
+      return;
+    }
+    if (!courseId || !sessionId) return;
+    setLoading(true);
+    setError('');
+    try {
+      const qs = new URLSearchParams({
+        session_id: String(sessionId),
+        course_id: String(courseId),
+        parent_id: String(parentId),
+        fw_hint: String(fwHint || ''),
+        refresh: refresh ? 'true' : 'false'
+      });
+      const res = await apiRequest(`/api/live/folder?${qs.toString()}`);
+      const list = Array.isArray(res?.items) ? res.items : [];
+      setItems(list.map(normalizeFolderItem));
+    } catch (err) {
+      setError(err.message || 'Failed to load folder contents');
+    } finally {
+      setLoading(false);
+    }
+  }, [source, catalogBatch, courseId, sessionId, fwHint]);
+
+  useEffect(() => {
+    loadFolder(currentNode.id, false);
+  }, [currentNode.id, navStack.length, loadFolder]);
+
+  const videoCount = useMemo(() => items.filter((i) => i.type === 'VIDEO').length, [items]);
+  const pdfCount = useMemo(() => items.filter((i) => i.type === 'PDF' || i.has_pdf).length, [items]);
+  const videoPlaylist = useMemo(() => items.filter((i) => i.type === 'VIDEO'), [items]);
+  const pdfList = useMemo(() => items.filter((i) => i.type === 'PDF' || i.has_pdf), [items]);
+
+  const visibleItems = useMemo(() => {
+    if (filter === 'VIDEO') return items.filter((i) => i.type === 'VIDEO');
+    if (filter === 'PDF') return items.filter((i) => i.type === 'PDF' || i.has_pdf);
+    return items;
+  }, [items, filter]);
+
+  const handleOpenFolder = (item) => {
+    setFilter('ALL');
+    setNavStack((prev) => [...prev, { id: item.id, title: item.title, _subject: item._subject }]);
+    pushFolderHistory(item.id, item.title);
+  };
+
+  const handleBackClick = () => {
+    if (navStack.length > 1) {
+      setFilter('ALL');
+      setNavStack((p) => p.slice(0, -1));
+    } else {
+      navigate('batch');
+    }
+  };
+
+  const handlePlay = (item) => {
+    navigate('lesson', {
+      source,
+      sessionId,
+      courseId,
+      courseTitle,
+      itemId: item.id,
+      itemTitle: item.title,
+      folderWise: item.folder_wise,
+      ytFlag: item.yt_flag,
+      directUrl: item.url || '',
+      playlist: videoPlaylist,
+      attachedPdfs: pdfList,
+      returnRoute: 'course'
+    });
+  };
+
+  const getPdfHref = (item) => (
+    source === 'catalog'
+      ? buildCatalogPdfUrl(item.id)
+      : buildLivePdfUrl({ sessionId, courseId, itemId: item.id, title: item.title, folderWise: item.folder_wise })
+  );
+
+  const handleOpenPdf = (item) => {
+    setPdfPreview({
+      source,
+      sessionId,
+      courseId,
+      lectureId: item.id,
+      itemId: item.id,
+      title: item.title,
+      folderWise: item.folder_wise,
+      url: getPdfHref(item)
+    });
+  };
+
+  const handleDownloadPdf = (item) => {
+    const fname = cleanPdfFilename(item.title);
+    recordDownload(fname);
+    nativeDownload(getPdfHref(item), fname);
+    notify(`Downloading ${fname}`);
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-4 animate-fade-in">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            onClick={handleBackClick}
+            className="w-10 h-10 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shadow-sm shrink-0 active:scale-95 transition"
+            aria-label="Back"
+          >
+            <BackArrowIcon className="w-5 h-5" />
+          </button>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-slate-500 truncate">{parentPath}</p>
+            <h1 className="font-extrabold text-lg sm:text-xl text-slate-900 truncate">{currentNode.title}</h1>
+          </div>
+        </div>
+        {source === 'live' && (
+          <button
+            onClick={() => loadFolder(currentNode.id, true)}
+            className="w-9 h-9 rounded-full bg-white border border-[#EDE8E8] flex items-center justify-center text-slate-500 hover:text-brand-600 shrink-0"
+            title="Refresh"
+          >
+            <RefreshIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar">
+        {[
+          ['ALL', `All (${items.length})`],
+          ['VIDEO', `Video (${videoCount})`],
+          ['PDF', `PDF (${pdfCount})`]
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setFilter(id)}
+            className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition ${
+              filter === id
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'bg-white border border-[#EDE8E8] text-slate-600 hover:border-brand-200'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        {loading ? (
+          [1, 2, 3, 4].map((n) => <div key={n} className="h-24 rounded-3xl skeleton" />)
+        ) : error ? (
+          <div className="ed-card rounded-3xl p-8 text-center space-y-2.5">
+            <p className="text-sm font-bold text-brand-600">{error}</p>
+            <button onClick={() => loadFolder(currentNode.id, true)} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">Retry</button>
+          </div>
+        ) : visibleItems.length ? (
+          visibleItems.map((item) => {
+            const watched = watchedIds.includes(String(item.id));
+            const hasPdf = item.type === 'PDF' || Boolean(item.has_pdf) || Boolean(item.pdf_url) || (Array.isArray(item.pdf_candidates) && item.pdf_candidates.length > 0);
+
+            if (item.type === 'FOLDER') {
+              return (
+                <button
+                  key={`f-${item.id}`}
+                  onClick={() => handleOpenFolder(item)}
+                  className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 text-left"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                      <FolderIcon className="w-6 h-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm sm:text-[15px] text-slate-900 truncate">{item.title}</p>
+                      <p className="text-xs text-slate-500">Folder</p>
+                    </div>
+                  </div>
+                  <ChevronRightIcon className="w-5 h-5 text-slate-400 shrink-0" />
+                </button>
+              );
+            }
+
+            return (
+              <div key={`${item.type}-${item.id}`} className="ed-card rounded-3xl p-3 flex items-center gap-3.5 border border-slate-200/80">
+                <button
+                  onClick={() => (item.type === 'PDF' ? handleOpenPdf(item) : handlePlay(item))}
+                  className="relative w-32 h-20 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 flex items-center justify-center shrink-0 overflow-hidden active:scale-95 transition"
+                >
+                  {item.type === 'PDF' ? <PdfDocIcon className="w-7 h-7 text-white/90" /> : <VideoPlayIcon className="w-7 h-7 text-white ml-0.5" />}
+                  <span className="absolute right-1.5 bottom-1.5 px-1.5 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-bold">
+                    {item.duration || (item.type === 'PDF' ? 'PDF' : 'HD')}
+                  </span>
+                </button>
+
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="font-bold text-sm text-slate-900 truncate">{item.title}</h3>
+                      {watched && <CheckmarkIcon className="w-4 h-4 text-emerald-500 shrink-0" />}
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">{currentNode.title}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {item.type === 'VIDEO' && (
+                      <button
+                        onClick={() => handlePlay(item)}
+                        className="px-4 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition active:scale-95"
+                      >
+                        <VideoPlayIcon className="w-3 h-3" /> Play
+                      </button>
+                    )}
+
+                    {hasPdf && (
+                      <>
+                        <button
+                          onClick={() => handleOpenPdf(item)}
+                          className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold flex items-center justify-center transition"
+                          title="Open PDF"
+                        >
+                          PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(item)}
+                          className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition"
+                          title="Download PDF"
+                        >
+                          <DownloadIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        ) : (
+          <div className="ed-card rounded-3xl p-8 text-center text-sm text-slate-500">
+            No items in this folder.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

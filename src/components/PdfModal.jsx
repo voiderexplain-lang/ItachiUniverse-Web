@@ -1,104 +1,67 @@
-import React, { useMemo, useState } from "react";
-import { ArrowLeft, Download, ExternalLink, RefreshCw } from "lucide-react";
+import React from 'react';
+import { useApp } from '../context/AppContext';
+import { buildPdfUrl } from '../api/client';
+import { cleanPdfFilename } from '../utils/formatters';
+import { nativeDownload, nativeOpenExternal } from '../utils/nativeBridge';
+import { CloseIcon, DownloadIcon, ExternalLinkIcon } from './CustomIcons';
 
-function getDrivePreviewUrl(rawUrl) {
-  const m1 = rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-  if (m1) return `https://drive.google.com/file/d/${m1[1]}/preview`;
-  const m2 = rawUrl.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i);
-  if (m2) return `https://drive.google.com/file/d/${m2[1]}/preview`;
-  const m3 = rawUrl.match(/drive\.google\.com\/uc\?.*id=([a-zA-Z0-9_-]+)/i);
-  if (m3) return `https://drive.google.com/file/d/${m3[1]}/preview`;
-  return "";
-}
+export default function PdfModal() {
+  const { pdfPreview, setPdfPreview, recordDownload, notify } = useApp();
+  if (!pdfPreview) return null;
 
-export default function PdfModal({ pdf, onClose }) {
-  const [viewerMode, setViewerMode] = useState("auto"); // "auto" | "native" | "gview"
+  const pdfUrl = pdfPreview.url || buildPdfUrl(pdfPreview);
+  const filename = cleanPdfFilename(pdfPreview.title);
 
-  const embedInfo = useMemo(() => {
-    if (!pdf?.url) return { src: "", label: "" };
-    const url = pdf.url;
-    const drivePreview = getDrivePreviewUrl(url);
-
-    if (viewerMode === "native") {
-      return { src: url, label: "PDF Notes" };
-    }
-    if (viewerMode === "gview") {
-      return {
-        src: `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(url)}`,
-        label: "PDF Notes",
-      };
-    }
-    // Auto mode: Drive preview if Google Drive, else direct PDF embed (works best for backend streams)
-    if (drivePreview) {
-      return { src: drivePreview, label: "PDF Notes" };
-    }
-    return {
-      src: `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(url)}`,
-      label: "PDF Notes",
-    };
-  }, [pdf, viewerMode]);
-
-  if (!pdf) return null;
+  const handleDownload = () => {
+    recordDownload(filename);
+    nativeDownload(pdfUrl, filename);
+    notify(`Downloading ${filename}`);
+  };
 
   return (
-    <div className="pdf-screen">
-      <header className="top-app-bar" style={{ gap: 8 }}>
-        <button className="icon-btn" onClick={onClose} aria-label="Back">
-          <ArrowLeft size={19} />
-        </button>
-        <div className="top-bar-title">
-          <h2>{pdf.title || "PDF Notes"}</h2>
-          <div className="sub" style={{ fontSize: 11.5 }}>{embedInfo.label}</div>
-        </div>
-        <button
-          className="btn xs soft"
-          onClick={() =>
-            setViewerMode((m) => (m === "auto" ? "native" : m === "native" ? "gview" : "auto"))
-          }
-          title="Switch PDF Viewer Engine"
-        >
-          <RefreshCw size={13} /> Switch
-        </button>
-        <a
-          className="btn xs"
-          href={pdf.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Open or Save PDF"
-        >
-          <Download size={13} /> Open
-        </a>
-      </header>
-
-      <iframe
-        key={embedInfo.src}
-        className="pdf-frame"
-        src={embedInfo.src}
-        title={pdf.title || "PDF Notes"}
-        allow="fullscreen"
-      />
-
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5"
+      onClick={() => setPdfPreview(null)}
+    >
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-          padding: "8px 14px",
-          background: "var(--bg-elev)",
-          borderTop: "1px solid var(--border)",
-          fontSize: 12,
-        }}
+        className="w-full max-w-5xl h-[92vh] bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-fade-in"
+        onClick={(e) => e.stopPropagation()}
       >
-        <span className="sub">Not loading? Tap Switch or Open.</span>
-        <a
-          className="btn xs soft"
-          href={pdf.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <ExternalLink size={12} /> Open in Browser
-        </a>
+        <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-brand-600">PDF Reader</p>
+            <h3 className="font-bold text-sm text-slate-900 truncate">{filename}</h3>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => nativeOpenExternal(pdfUrl)}
+              className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+            >
+              <ExternalLinkIcon className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Open</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="px-3.5 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+            >
+              <DownloadIcon className="w-3.5 h-3.5" />
+              <span>Download PDF</span>
+            </button>
+            <button
+              onClick={() => setPdfPreview(null)}
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition"
+              aria-label="Close PDF"
+            >
+              <CloseIcon className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 bg-slate-100">
+          <iframe src={pdfUrl} title={filename} className="w-full h-full border-0" />
+        </div>
       </div>
     </div>
   );
