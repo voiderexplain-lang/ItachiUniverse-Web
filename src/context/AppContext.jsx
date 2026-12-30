@@ -519,23 +519,25 @@ export function AppProvider({ children }) {
   }, [navigate]);
 
   const openLiveBatch = useCallback((batch) => {
-    if (!isNativeAppFlag && !isAdmin) {
+    const scope = batch?.scope || 'admin';
+    if (!isNativeAppFlag && !isAdmin && scope !== 'user') {
       setNativeGateModalOpen(true);
       return;
     }
-    if (!isPremium && !isAdmin && batch.scope === 'admin') {
+    if (!isPremium && !isAdmin && scope === 'admin') {
       setPremiumModalOpen(true);
       return;
     }
     navigate('course', {
       source: 'live',
+      batchScope: scope,
       sessionId: batch.session_id,
       courseId: String(batch.course_id),
       courseTitle: batch.name,
       instituteName: batch.institute_name,
       fwHint: String(batch.folder_wise_course ?? '1')
     });
-  }, [navigate, isPremium, isAdmin]);
+  }, [navigate, isPremium, isAdmin, isNativeAppFlag]);
 
   const markWatched = useCallback((itemId, meta = null) => {
     const key = String(itemId);

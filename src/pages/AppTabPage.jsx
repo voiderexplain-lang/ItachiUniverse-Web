@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { apiRequest } from '../api/client';
+import { apiRequest, buildUserTxtDownloadUrl } from '../api/client';
+import { nativeDownload } from '../utils/nativeBridge';
 import { formatProfileName, getHostLabel } from '../utils/formatters';
 import {
   CheckmarkIcon,
   CloseIcon,
+  DownloadIcon,
   EnrolledBatchesIcon,
   GlobeIcon,
   InstituteBuildingIcon,
@@ -20,9 +22,10 @@ const CHUNK_SIZE = 40;
 
 export default function AppTabPage() {
   const {
-    navigate, fetchCourses, notify,
+    navigate, fetchCourses, notify, personalLiveBatches, openLiveBatch,
     pushModalBackHandler, popModalBackHandler
   } = useApp();
+  const [extractStates, setExtractStates] = useState({});
 
   const [section, setSection] = useState('appx'); // appx | platforms
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -195,7 +198,7 @@ export default function AppTabPage() {
     closeLoginModal();
     notify(msg);
     await Promise.all([loadMine(), loadPlatforms(), fetchCourses(true)]);
-    navigate('batch');
+    navigate('batch', { viewMode: 'personal' });
   };
 
   const handleAddCustomApi = (e) => {
@@ -302,7 +305,7 @@ export default function AppTabPage() {
         closePlatModal();
         notify(`${platModal.name} connected!`);
         await Promise.all([loadMine(), loadPlatforms(), fetchCourses(true)]);
-        navigate('batch');
+        navigate('batch', { viewMode: 'personal' });
       }
     } catch (err) {
       notify(err.message || 'Platform connection failed');
@@ -322,12 +325,66 @@ export default function AppTabPage() {
       closePlatModal();
       notify(`${platModal.name} connected!`);
       await Promise.all([loadMine(), loadPlatforms(), fetchCourses(true)]);
-      navigate('batch');
+      navigate('batch', { viewMode: 'personal' });
     } catch (err) {
       notify(err.message || 'OTP verification failed');
     } finally {
       setPlatBusy(false);
     }
+  };
+
+  const handleExtractBatch = async (batch) => {
+    const key = `${batch.session_id}:${batch.course_id}`;
+    setExtractStates((prev) => ({ ...prev, [key]: { status: 'running' } }));
+    try {
+      const res = await apiRequest('/api/user/institutes/extract/start', {
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: batch.session_id,
+          course_id: String(batch.course_id),
+          course_name: batch.name || '',
+          fw_hint: String(batch.folder_wise_course ?? '1')
+        })
+      });
+      const jobId = res?.job_id;
+      if (!jobId) throw new Error('Could not start extraction');
+      notify('Extracting video & PDF links...');
+
+      const poll = async () => {
+        try {
+          const st = await apiRequest(`/api/user/institutes/extract/status/${encodeURIComponent(jobId)}`);
+          if (st?.status === 'done') {
+            setExtractStates((prev) => ({
+              ...prev,
+              [key]: {
+                status: 'done',
+                jobId,
+                filename: st.filename || 'batch.txt',
+                totalLinks: st.total_links || 0
+              }
+            }));
+            notify(`TXT ready (${st.total_links || 0} links)`);
+          } else if (st?.status === 'error') {
+            setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: st.error || 'Extraction failed' } }));
+            notify(st.error || 'Extraction failed');
+          } else {
+            setTimeout(poll, 3000);
+          }
+        } catch {
+          setTimeout(poll, 4000);
+        }
+      };
+      setTimeout(poll, 3000);
+    } catch (err) {
+      setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: err.message } }));
+      notify(err.message || 'Extraction failed');
+    }
+  };
+
+  const handleDownloadTxt = (jobId, filename) => {
+    const url = buildUserTxtDownloadUrl(jobId);
+    nativeDownload(url, filename || 'batch.txt');
+    notify(`Downloading ${filename || 'batch.txt'}`);
   };
 
   const handleDeleteMySession = async (sessionId) => {
@@ -505,11 +562,62 @@ export default function AppTabPage() {
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
               <button
                 type="button"
-                onClick={async () => { closeDrawer(); await fetchCourses(true); navigate('batch'); }}
+                onClick={async () => { closeDrawer(); await fetchCourses(true); navigate('batch', { viewMode: 'personal' }); }}
                 className="w-full py-3 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-sm transition"
               >
                 <EnrolledBatchesIcon className="w-4 h-4" /> Your Batches
               </button>
+
+              <div className="space-y-2.5">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                  Your Added Batches ({personalLiveBatches.length})
+                </p>
+                {personalLiveBatches.length === 0 ? (
+                  <p className="text-xs text-slate-500 bg-[#FAF7F7] rounded-2xl p-3.5 text-center">
+                    No personal batches yet. Connect an institute below to see your batches here.
+                  </p>
+                ) : (
+                  personalLiveBatches.map((b) => {
+                    const ek = `${b.session_id}:${b.course_id}`;
+                    const ex = extractStates[ek];
+                    return (
+                      <div key={ek} className="rounded-2xl border border-slate-200/80 bg-[#FAF7F7] p-3 space-y-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-xs text-slate-900 line-clamp-2">{b.name}</p>
+                          <p className="text-[10px] text-slate-500 truncate">{b.institute_name}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => { closeDrawer(); openLiveBatch(b); }}
+                            className="flex-1 py-1.5 rounded-full bg-brand-600 text-white text-[11px] font-bold"
+                          >
+                            Open
+                          </button>
+                          {ex?.status === 'done' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadTxt(ex.jobId, ex.filename)}
+                              className="flex-1 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1"
+                            >
+                              <DownloadIcon className="w-3 h-3" /> Download .txt
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={ex?.status === 'running'}
+                              onClick={() => handleExtractBatch(b)}
+                              className="flex-1 py-1.5 rounded-full bg-white border border-[#E6DDDD] text-slate-700 text-[11px] font-bold disabled:opacity-60"
+                            >
+                              {ex?.status === 'running' ? 'Extracting...' : 'Extract .txt'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
 
               <div className="space-y-2.5">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">

@@ -99,6 +99,18 @@ export function buildLiveImageUrl({ sessionId, url }) {
   return `/api/live/image?${qs.toString()}`;
 }
 
+
+export function buildUserTxtDownloadUrl(jobId) {
+  const tok = getStudentToken() || getAdminToken();
+  const dev = getDeviceId();
+  const qs = new URLSearchParams({
+    ...(tok ? { token: tok } : {}),
+    ...(dev ? { device_id: dev } : {})
+  });
+  const qStr = qs.toString();
+  return `/api/user/institutes/extract/download/${encodeURIComponent(String(jobId))}${qStr ? `?${qStr}` : ''}`;
+}
+
 export function buildCatalogPdfUrl(lectureId) {
   const tok = getStudentToken() || getAdminToken();
   const qs = tok ? `?token=${encodeURIComponent(tok)}` : '';

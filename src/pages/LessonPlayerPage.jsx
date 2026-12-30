@@ -27,7 +27,7 @@ function getYouTubeEmbed(url = '') {
 export default function LessonPlayerPage() {
   const {
     params, navigate, notify, watchedIds, markWatched,
-    playbackPositions, savePlaybackPosition, setPdfPreview, prefs
+    playbackPositions, savePlaybackPosition, setPdfPreview, prefs, isNativeAppFlag, isAdmin, apkDownloadUrl
   } = useApp();
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
@@ -36,6 +36,7 @@ export default function LessonPlayerPage() {
 
   const {
     source = 'live',
+    batchScope = '',
     sessionId,
     courseId,
     courseTitle = 'Course',
@@ -75,7 +76,14 @@ export default function LessonPlayerPage() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  const webBlockedGlobal = !isNativeAppFlag && !isAdmin && !(source === 'live' && batchScope === 'user');
+
   useEffect(() => {
+    if (webBlockedGlobal) {
+      setLoading(false);
+      setStreams([]);
+      return undefined;
+    }
     let active = true;
     setError('');
     setSelectedIdx(0);
@@ -272,6 +280,18 @@ export default function LessonPlayerPage() {
             <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center gap-2 text-xs font-semibold text-slate-300">
               <div className="w-8 h-8 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
               <span>Loading video stream...</span>
+            </div>
+          ) : webBlockedGlobal ? (
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-950 text-white space-y-3">
+              <p className="font-extrabold text-sm">Android App Required</p>
+              <p className="text-xs text-slate-300 max-w-xs">Global courses play only inside the Itachi Universe Android App. Download the APK to watch.</p>
+              <button
+                type="button"
+                onClick={() => nativeOpenExternal(apkDownloadUrl)}
+                className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-extrabold"
+              >
+                Download Latest APK
+              </button>
             </div>
           ) : error ? (
             <div className="w-full h-full flex items-center justify-center p-6 text-center bg-slate-950 text-slate-200 text-sm font-medium">

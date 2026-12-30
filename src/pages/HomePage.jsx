@@ -26,7 +26,10 @@ export default function HomePage() {
     navigate,
     openCatalogBatch,
     openLiveBatch,
-    setPdfPreview
+    setPdfPreview,
+    isNativeAppFlag,
+    isAdmin,
+    setNativeGateModalOpen
   } = useApp();
   const [query, setQuery] = useState('');
 
@@ -232,6 +235,10 @@ export default function HomePage() {
                 <button
                   key={item.item_key}
                   onClick={() => {
+                    if (!isNativeAppFlag && !isAdmin && item.scope !== 'user') {
+                      setNativeGateModalOpen(true);
+                      return;
+                    }
                     if (isPdf) {
                       setPdfPreview({
                         source: 'live',

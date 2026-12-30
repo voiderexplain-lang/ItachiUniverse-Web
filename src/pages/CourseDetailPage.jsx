@@ -87,12 +87,16 @@ export default function CourseDetailPage() {
   } = useApp();
 
   const source = params.source || 'live'; // live | catalog
+  const batchScope = params.batchScope || (source === 'live' ? 'admin' : 'catalog');
+  const isPersonalInstitute = source === 'live' && batchScope === 'user';
   const sessionId = params.sessionId;
   const courseId = params.courseId;
   const courseTitle = params.courseTitle || 'Course';
   const fwHint = params.fwHint ?? '1';
   const catalogBatch = params.catalogBatch || null;
-  const canAccessCurrentBatch = source === 'catalog' ? hasBatchAccess(catalogBatch?.id ?? courseId) : (isPremium || isAdmin);
+  const canAccessCurrentBatch = isPersonalInstitute
+    ? true
+    : (source === 'catalog' ? hasBatchAccess(catalogBatch?.id ?? courseId) : (isPremium || isAdmin));
 
   const [navStack, setNavStack] = useState([{ id: '-1', title: courseTitle }]);
   const [items, setItems] = useState([]);
@@ -217,7 +221,7 @@ export default function CourseDetailPage() {
   };
 
   const handlePlay = (item) => {
-    if (!isNativeAppFlag && !isAdmin && (source !== 'catalog' || !item.free)) {
+    if (!isNativeAppFlag && !isAdmin && !isPersonalInstitute) {
       setNativeGateModalOpen(true);
       return;
     }
@@ -227,6 +231,7 @@ export default function CourseDetailPage() {
     }
     navigate('lesson', {
       source,
+      batchScope,
       sessionId,
       courseId,
       courseTitle,
@@ -248,7 +253,7 @@ export default function CourseDetailPage() {
   );
 
   const handleOpenPdf = (item) => {
-    if (!isNativeAppFlag && !isAdmin && (source !== 'catalog' || !item.free)) {
+    if (!isNativeAppFlag && !isAdmin && !isPersonalInstitute) {
       setNativeGateModalOpen(true);
       return;
     }
@@ -269,6 +274,10 @@ export default function CourseDetailPage() {
   };
 
   const handleDownloadPdf = (item) => {
+    if (!isNativeAppFlag && !isAdmin && !isPersonalInstitute) {
+      setNativeGateModalOpen(true);
+      return;
+    }
     if (source === 'catalog' && !item.free && !canAccessCurrentBatch) {
       setPremiumModalOpen(true);
       return;

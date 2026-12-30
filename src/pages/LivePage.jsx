@@ -23,6 +23,8 @@ export default function LivePage() {
     setPdfPreview,
     isPremium,
     isAdmin,
+    isNativeAppFlag,
+    setNativeGateModalOpen,
     setPremiumModalOpen,
     notify
   } = useApp();
@@ -54,6 +56,10 @@ export default function LivePage() {
   };
 
   const openFeedItem = (item) => {
+    if (!isNativeAppFlag && !isAdmin && item.scope !== 'user') {
+      setNativeGateModalOpen(true);
+      return;
+    }
     if (String(item.type || '').toUpperCase() === 'PDF') {
       setPdfPreview({
         source: 'live',
@@ -81,6 +87,10 @@ export default function LivePage() {
   };
 
   const openDirectCatalogLecture = (lec) => {
+    if (!isNativeAppFlag && !isAdmin) {
+      setNativeGateModalOpen(true);
+      return;
+    }
     if (!lec.free && !isPremium && !isAdmin) {
       setPremiumModalOpen(true);
       return;

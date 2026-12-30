@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { BackArrowIcon, PdfDocIcon, StudyMaterialIcon, SyllabusIcon } from '../components/CustomIcons';
 
 export default function PdfListPage({ mode = 'notes' }) {
-  const { catalogBatches, navigate, openCatalogBatch, setPdfPreview, isPremium, isAdmin, setPremiumModalOpen } = useApp();
+  const { catalogBatches, navigate, openCatalogBatch, setPdfPreview, isPremium, isAdmin, isNativeAppFlag, setNativeGateModalOpen, setPremiumModalOpen } = useApp();
   const isSyllabus = mode === 'syllabus';
   const targetCat = isSyllabus ? 'syllabus' : 'notes';
 
@@ -23,6 +23,10 @@ export default function PdfListPage({ mode = 'notes' }) {
   const Icon = isSyllabus ? SyllabusIcon : StudyMaterialIcon;
 
   const openDirect = (lec) => {
+    if (!isNativeAppFlag && !isAdmin) {
+      setNativeGateModalOpen(true);
+      return;
+    }
     if (!lec.free && !isPremium && !isAdmin) {
       setPremiumModalOpen(true);
       return;

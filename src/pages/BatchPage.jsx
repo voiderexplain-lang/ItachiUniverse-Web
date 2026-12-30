@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { apiRequest, buildUserTxtDownloadUrl } from '../api/client';
+import { nativeDownload } from '../utils/nativeBridge';
 import {
   ChevronRightIcon,
   CloseIcon,
+  DownloadIcon,
   EnrolledBatchesIcon,
   InstituteBuildingIcon,
   RefreshIcon,
@@ -163,18 +166,69 @@ export default function BatchPage() {
     openCatalogBatch,
     openLiveBatch,
     openAuthGate,
+    notify,
     navigate
   } = useApp();
+  const [extractStates, setExtractStates] = useState({});
 
-  const [viewMode, setViewMode] = useState(params?.viewMode === 'all' ? 'all' : 'enrolled');
+  const [viewMode, setViewMode] = useState(['all', 'enrolled', 'personal'].includes(params?.viewMode) ? params.viewMode : 'enrolled');
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
 
   useEffect(() => {
-    if (params?.viewMode === 'all' || params?.viewMode === 'enrolled') {
+    if (['all', 'enrolled', 'personal'].includes(params?.viewMode)) {
       setViewMode(params.viewMode);
     }
   }, [params?.viewMode]);
+
+  const handleExtractPersonalBatch = async (batch) => {
+    const key = `${batch.session_id}:${batch.course_id}`;
+    setExtractStates((prev) => ({ ...prev, [key]: { status: 'running' } }));
+    try {
+      const res = await apiRequest('/api/user/institutes/extract/start', {
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: batch.session_id,
+          course_id: String(batch.course_id),
+          course_name: batch.name || '',
+          fw_hint: String(batch.folder_wise_course ?? '1')
+        })
+      });
+      const jobId = res?.job_id;
+      if (!jobId) throw new Error('Could not start extraction');
+      notify('Extracting video & PDF links...');
+
+      const poll = async () => {
+        try {
+          const st = await apiRequest(`/api/user/institutes/extract/status/${encodeURIComponent(jobId)}`);
+          if (st?.status === 'done') {
+            setExtractStates((prev) => ({
+              ...prev,
+              [key]: { status: 'done', jobId, filename: st.filename || 'batch.txt', totalLinks: st.total_links || 0 }
+            }));
+            notify(`TXT ready (${st.total_links || 0} links)`);
+          } else if (st?.status === 'error') {
+            setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: st.error || 'Extraction failed' } }));
+            notify(st.error || 'Extraction failed');
+          } else {
+            setTimeout(poll, 3000);
+          }
+        } catch {
+          setTimeout(poll, 4000);
+        }
+      };
+      setTimeout(poll, 3000);
+    } catch (err) {
+      setExtractStates((prev) => ({ ...prev, [key]: { status: 'error', error: err.message } }));
+      notify(err.message || 'Extraction failed');
+    }
+  };
+
+  const handleDownloadPersonalTxt = (jobId, filename) => {
+    const url = buildUserTxtDownloadUrl(jobId);
+    nativeDownload(url, filename || 'batch.txt');
+    notify(`Downloading ${filename || 'batch.txt'}`);
+  };
 
   const allCourseCatalog = useMemo(
     () => catalogBatches
@@ -208,11 +262,12 @@ export default function BatchPage() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            {viewMode === 'enrolled' ? 'Enrolled Batches' : 'Paid Courses'}
+            {viewMode === 'personal' ? 'My Institute Batches' : (viewMode === 'enrolled' ? 'Enrolled Batches' : 'Paid Courses')}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            {visibleCatalog.length + filteredAdminLive.length} {viewMode === 'enrolled' ? 'assigned' : 'total'} batches
-            {filteredPersonal.length > 0 ? ` • ${filteredPersonal.length} private` : ''}
+            {viewMode === 'personal'
+              ? `${filteredPersonal.length} personal institute ${filteredPersonal.length === 1 ? 'batch' : 'batches'}`
+              : `${visibleCatalog.length + filteredAdminLive.length} ${viewMode === 'enrolled' ? 'assigned' : 'total'} batches${filteredPersonal.length > 0 ? ` • ${filteredPersonal.length} private` : ''}`}
           </p>
         </div>
         <button
@@ -226,6 +281,7 @@ export default function BatchPage() {
       </div>
 
       {/* Enrolled vs All Courses Switcher */}
+      {viewMode !== 'personal' && (
       <div className="grid grid-cols-2 gap-1 bg-[#F2ECEC] p-1 rounded-full border border-[#E6DDDD] text-xs font-bold">
         <button
           type="button"
@@ -242,6 +298,7 @@ export default function BatchPage() {
           All Courses
         </button>
       </div>
+      )}
 
       {/* Search */}
       <div className="bg-white border border-[#DCD4D4] rounded-full px-4 py-2.5 flex items-center gap-3 focus-within:border-brand-600 transition">
@@ -265,7 +322,8 @@ export default function BatchPage() {
         </div>
       )}
 
-      {/* Main Grid */}
+      {/* Main Grid (Hidden in Personal Institute Batches View) */}
+      {viewMode !== 'personal' && (
       <section className="space-y-4">
         {coursesLoading && !visibleCatalog.length && !filteredAdminLive.length ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -320,8 +378,10 @@ export default function BatchPage() {
         )}
       </section>
 
-      {/* Personal Institute Batches (Private) */}
-      {filteredPersonal.length > 0 && (
+      )}
+
+      {/* Personal Institute Batches (Private + Extract .txt) */}
+      {(viewMode === 'personal' || filteredPersonal.length > 0) && (
         <section className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
             <h2 className="font-extrabold text-sm uppercase tracking-wider text-slate-500">
@@ -331,25 +391,72 @@ export default function BatchPage() {
               Only visible to you
             </span>
           </div>
+          {filteredPersonal.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredPersonal.map((b) => (
-              <button
-                key={`usr-${b.session_id}-${b.course_id}`}
-                onClick={() => openLiveBatch(b)}
-                className="ed-card ed-card-hover w-full rounded-[26px] p-4 flex items-center justify-between gap-3 text-left"
-              >
-                <div className="min-w-0 space-y-1.5">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-bold">
-                    {b.institute_name}
-                  </span>
-                  <h3 className="font-extrabold text-sm text-slate-900 line-clamp-2">{b.name}</h3>
+            {filteredPersonal.map((b) => {
+              const ek = `${b.session_id}:${b.course_id}`;
+              const ex = extractStates[ek];
+              return (
+                <div
+                  key={`usr-${ek}`}
+                  className="ed-card ed-card-hover w-full rounded-[26px] p-4 space-y-3"
+                >
+                  <button
+                    type="button"
+                    onClick={() => openLiveBatch(b)}
+                    className="w-full flex items-center justify-between gap-3 text-left"
+                  >
+                    <div className="min-w-0 space-y-1.5">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-bold">
+                        {b.institute_name}
+                      </span>
+                      <h3 className="font-extrabold text-sm text-slate-900 line-clamp-2">{b.name}</h3>
+                    </div>
+                    <span className="w-9 h-9 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0">
+                      <ChevronRightIcon className="w-4 h-4" />
+                    </span>
+                  </button>
+
+                  <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => openLiveBatch(b)}
+                      className="flex-1 py-2 rounded-full bg-brand-50 text-brand-700 text-xs font-bold"
+                    >
+                      Open Batch
+                    </button>
+                    {ex?.status === 'done' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadPersonalTxt(ex.jobId, ex.filename)}
+                        className="flex-1 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <DownloadIcon className="w-3.5 h-3.5" /> Download .txt
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={ex?.status === 'running'}
+                        onClick={() => handleExtractPersonalBatch(b)}
+                        className="flex-1 py-2 rounded-full bg-white border border-[#E6DDDD] text-slate-700 text-xs font-bold disabled:opacity-60"
+                      >
+                        {ex?.status === 'running' ? 'Extracting...' : 'Extract .txt'}
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <span className="w-9 h-9 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0">
-                  <ChevronRightIcon className="w-4 h-4" />
-                </span>
-              </button>
-            ))}
+              );
+            })}
           </div>
+          ) : (
+            <div className="ed-card rounded-3xl p-8 text-center space-y-3">
+              <p className="font-bold text-sm text-slate-900">No personal institute batches yet</p>
+              <p className="text-xs text-slate-500">Connect your personal institute in the Institutes tab to see your batches here.</p>
+              <button onClick={() => navigate('app')} className="px-4 py-2 rounded-full bg-brand-600 text-white text-xs font-bold">
+                Open Institutes
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>
