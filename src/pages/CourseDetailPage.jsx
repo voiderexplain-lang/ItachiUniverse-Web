@@ -84,7 +84,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
 export default function CourseDetailPage() {
   const {
     params, navigate, setPdfPreview, watchedIds, recordDownload, notify,
-    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, hasBatchAccess, setPremiumModalOpen, isNativeAppFlag, setNativeGateModalOpen, adminLiveBatches, openLiveBatch
+    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, hasBatchAccess, setPremiumModalOpen, isNativeAppFlag, setNativeGateModalOpen, adminLiveBatches, openLiveBatch, fetchCourses
   } = useApp();
 
   const source = params.source || 'live'; // live | catalog
@@ -134,16 +134,21 @@ export default function CourseDetailPage() {
 
   const loadFolder = useCallback(async (parentId, refresh = false) => {
     if (source === 'catalog') {
+      if (refresh && typeof fetchCourses === 'function') {
+        setLoading(true);
+        try { await fetchCourses(true); } catch {}
+      }
       setLoading(false);
       setError('');
       const baseItems = buildCatalogTreeItems(catalogBatch, navStackRef.current.slice(1));
-      if (navStackRef.current.length === 1 && catalogBatch?.id) {
+      const targetBid = Number(catalogBatch?.id ?? courseId);
+      if (navStackRef.current.length === 1 && targetBid > 0) {
         const linked = (adminLiveBatches || [])
-          .filter((lb) => (Array.isArray(lb.parent_batch_ids) && lb.parent_batch_ids.map(Number).includes(Number(catalogBatch.id))) || Number(lb.parent_batch_id) === Number(catalogBatch.id))
+          .filter((lb) => (Array.isArray(lb.parent_batch_ids) && lb.parent_batch_ids.map(Number).includes(targetBid)) || Number(lb.parent_batch_id) === targetBid)
           .map((lb) => ({
             id: `livebatch:${lb.session_id}:${lb.course_id}`,
             title: lb.name,
-            subtitle: lb.institute_name || 'Live Course',
+            subtitle: `${lb.institute_name || 'Live Course'}${Number(lb.extracted_count) > 0 ? ` • ${lb.extracted_count} videos` : ''}`,
             type: 'LIVE_BATCH',
             _liveBatch: lb
           }));
@@ -189,7 +194,7 @@ export default function CourseDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [source, catalogBatch, courseId, sessionId, fwHint, adminLiveBatches]);
+  }, [source, catalogBatch, courseId, sessionId, fwHint, adminLiveBatches, fetchCourses]);
 
   useEffect(() => {
     loadFolder(currentNode.id, false);

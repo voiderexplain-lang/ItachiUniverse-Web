@@ -10,7 +10,7 @@ import {
   SearchIcon
 } from '../components/CustomIcons';
 
-function countCatalogBatchStats(b) {
+function countCatalogBatchStats(b, adminLiveBatches = []) {
   const subjects = Array.isArray(b.subjects) ? b.subjects : [];
   let files = Array.isArray(b.lectures) ? b.lectures.length : 0;
   subjects.forEach((s) => {
@@ -19,12 +19,22 @@ function countCatalogBatchStats(b) {
       files += Array.isArray(u.lectures) ? u.lectures.length : 0;
     });
   });
-  return { folders: subjects.length, files };
+  const bid = Number(b.id);
+  const linked = (adminLiveBatches || []).filter(
+    (lb) =>
+      (Array.isArray(lb.parent_batch_ids) && lb.parent_batch_ids.map(Number).includes(bid)) ||
+      Number(lb.parent_batch_id) === bid
+  );
+  const linkedFiles = linked.reduce((acc, lb) => acc + Math.max(0, Number(lb.extracted_count || 0)), 0);
+  return { folders: subjects.length + linked.length, files: files + linkedFiles };
 }
 
-function CatalogBatchCard({ batch, unlocked, onOpen }) {
+function CatalogBatchCard({ batch, adminLiveBatches, unlocked, onOpen }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const { folders, files } = useMemo(() => countCatalogBatchStats(batch), [batch]);
+  const { folders, files } = useMemo(
+    () => countCatalogBatchStats(batch, adminLiveBatches),
+    [batch, adminLiveBatches]
+  );
   const thumbSrc = batch.thumb_v ? `/thumb/batch/${batch.id}?v=${encodeURIComponent(batch.thumb_v)}` : '';
 
   return (
@@ -285,6 +295,7 @@ export default function BatchPage() {
               <CatalogBatchCard
                 key={`cat-${b.id}`}
                 batch={b}
+                adminLiveBatches={adminLiveBatches}
                 unlocked={hasBatchAccess(b.id)}
                 onOpen={openCatalogBatch}
               />
