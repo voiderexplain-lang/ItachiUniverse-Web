@@ -29,13 +29,13 @@ function countCatalogBatchStats(b, adminLiveBatches = []) {
   return { folders: subjects.length + linked.length, files: files + linkedFiles };
 }
 
-function CatalogBatchCard({ batch, adminLiveBatches, unlocked, onOpen }) {
+function CatalogBatchCard({ batch, adminLiveBatches, unlocked, defaultThumbUrl, onOpen }) {
   const [imgFailed, setImgFailed] = useState(false);
   const { folders, files } = useMemo(
     () => countCatalogBatchStats(batch, adminLiveBatches),
     [batch, adminLiveBatches]
   );
-  const thumbSrc = batch.thumb_v ? `/thumb/batch/${batch.id}?v=${encodeURIComponent(batch.thumb_v)}` : '';
+  const thumbSrc = batch.thumb_v ? `/thumb/batch/${batch.id}?v=${encodeURIComponent(batch.thumb_v)}` : (defaultThumbUrl || '');
 
   return (
     <div
@@ -123,11 +123,11 @@ function CatalogBatchCard({ batch, adminLiveBatches, unlocked, onOpen }) {
   );
 }
 
-function LiveBatchCard({ batch, onOpen }) {
+function LiveBatchCard({ batch, defaultThumbUrl, onOpen }) {
   const [imgFailed, setImgFailed] = useState(false);
   const thumbSrc = batch.thumb_v
     ? `/api/live/batch-thumb?session_id=${encodeURIComponent(String(batch.session_id))}&course_id=${encodeURIComponent(String(batch.course_id))}&v=${encodeURIComponent(batch.thumb_v)}`
-    : (batch.thumb_url || '');
+    : (batch.thumb_url || defaultThumbUrl || '');
 
   return (
     <div
@@ -225,6 +225,7 @@ export default function BatchPage() {
     fetchCourses,
     openCatalogBatch,
     openLiveBatch,
+    defaultThumbUrl,
     openAuthGate,
     userExtractStates: extractStates,
     startPersonalTxtExtract: handleExtractPersonalBatch,
@@ -349,6 +350,7 @@ export default function BatchPage() {
                 batch={b}
                 adminLiveBatches={adminLiveBatches}
                 unlocked={hasBatchAccess(b.id)}
+                defaultThumbUrl={defaultThumbUrl}
                 onOpen={openCatalogBatch}
               />
             ))}

@@ -610,6 +610,13 @@ export function AppProvider({ children }) {
     return () => clearInterval(id);
   }, [authenticated, isPremium, isAdmin, refreshFeed]);
 
+  const defaultThumbUrl = useMemo(() => {
+    const raw = String(appConfig?.default_video_thumb_url || appConfig?.texts?.default_video_thumb_url || '').trim();
+    if (!raw) return '';
+    const v = String(appConfig?.default_thumb_v || '').trim();
+    return v ? `/thumb/default?v=${encodeURIComponent(v)}` : '/thumb/default';
+  }, [appConfig]);
+
   const shopBotUrl = (() => {
     const raw = String(appConfig.shop_bot || appConfig.otp_bot_username || '').trim().replace(/^@/, '');
     if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
@@ -785,7 +792,7 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider
       value={{
-        deviceId, authChecked, authenticated, isPremium, isDemo, isAdmin, expiresAt, appConfig, shopBotUrl,
+        deviceId, authChecked, authenticated, isPremium, isDemo, isAdmin, expiresAt, appConfig, defaultThumbUrl, shopBotUrl,
         isNativeAppFlag, apkDownloadUrl, nativeGateModalOpen, setNativeGateModalOpen, premiumModalOpen, setPremiumModalOpen, authGateInitialView, setAuthGateInitialView,
         enterDemoMode, openAuthGate, activateWithKey, loginWithPassword, sendLoginOtp, verifyLoginOtp, loginAsAdmin, logout,
         catalogBatches, adminLiveBatches, personalLiveBatches, announce, liveNow, upcomingLive, todayNew, feedSync, refreshFeed,

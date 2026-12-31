@@ -84,7 +84,7 @@ function buildCatalogTreeItems(batch, pathSegments = []) {
 export default function CourseDetailPage() {
   const {
     params, navigate, setPdfPreview, watchedIds, recordDownload, notify,
-    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, hasBatchAccess, setPremiumModalOpen, isNativeAppFlag, setNativeGateModalOpen, adminLiveBatches, openLiveBatch, fetchCourses
+    registerFolderBackHandler, pushFolderHistory, isPremium, isAdmin, hasBatchAccess, setPremiumModalOpen, isNativeAppFlag, setNativeGateModalOpen, adminLiveBatches, openLiveBatch, fetchCourses, defaultThumbUrl
   } = useApp();
 
   const source = params.source || 'live'; // live | catalog
@@ -602,9 +602,13 @@ export default function CourseDetailPage() {
               );
             }
 
+            const vidThumbSrc = source === 'catalog'
+              ? `/media/${encodeURIComponent(String(item.id))}/thumb`
+              : (item.thumb_url || defaultThumbUrl || '');
+
             return (
               <div key={`${item.type}-${item.id}`} className="ed-card ed-card-hover rounded-[26px] p-3 space-y-3">
-                {/* 16:9 Lecture Banner with Bottom-Left Duration Pill & Floating Red Play Button */}
+                {/* 16:9 Lecture Banner with Global Default Thumbnail, Bottom-Left Duration Pill & Floating Red Play Button */}
                 <div
                   onClick={() => handlePlay(item)}
                   role="button"
@@ -612,7 +616,26 @@ export default function CourseDetailPage() {
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePlay(item); } }}
                   className="relative w-full aspect-video rounded-[20px] bg-gradient-to-br from-[#1C070E] via-[#3A0C1B] to-[#6E1226] overflow-hidden cursor-pointer flex flex-col justify-between p-4"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  {vidThumbSrc && (
+                    <>
+                      <img
+                        src={vidThumbSrc}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => {
+                          if (defaultThumbUrl && e.currentTarget.dataset.fb !== '1') {
+                            e.currentTarget.dataset.fb = '1';
+                            e.currentTarget.src = defaultThumbUrl;
+                          } else {
+                            e.currentTarget.style.display = 'none';
+                          }
+                        }}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/40" />
+                    </>
+                  )}
+                  <div className="relative z-10 flex items-center justify-between gap-2">
                     <span className="px-2.5 py-1 rounded-full bg-white/12 border border-white/15 text-[10px] font-extrabold text-rose-100 truncate max-w-[75%]">
                       {currentNode.title}
                     </span>
@@ -622,15 +645,15 @@ export default function CourseDetailPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-white/95 font-extrabold text-sm sm:text-base line-clamp-2 pr-14 drop-shadow">
+                  <p className="relative z-10 text-white/95 font-extrabold text-sm sm:text-base line-clamp-2 pr-14 drop-shadow">
                     {item.title}
                   </p>
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-white text-[11px] font-bold">
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className="px-2.5 py-1 rounded-full bg-black/65 border border-white/15 text-white text-[11px] font-bold">
                       {item.duration || 'HD Lecture'}
                     </span>
                   </div>
-                  <span className="bevel-red-btn absolute right-3.5 bottom-3.5 w-12 h-12 rounded-full flex items-center justify-center">
+                  <span className="bevel-red-btn absolute z-10 right-3.5 bottom-3.5 w-12 h-12 rounded-full flex items-center justify-center">
                     <VideoPlayIcon className="w-5 h-5 text-white ml-0.5" />
                   </span>
                 </div>
