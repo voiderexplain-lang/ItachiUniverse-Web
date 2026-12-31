@@ -38,11 +38,33 @@ function CatalogBatchCard({ batch, adminLiveBatches, unlocked, onOpen }) {
   const thumbSrc = batch.thumb_v ? `/thumb/batch/${batch.id}?v=${encodeURIComponent(batch.thumb_v)}` : '';
 
   return (
-    <button
+    <div
       onClick={() => onOpen(batch)}
-      className="ed-card ed-card-hover w-full rounded-[26px] p-2.5 text-left flex flex-col gap-3 active:scale-[0.99] transition"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(batch); } }}
+      className="ed-card ed-card-hover w-full rounded-[26px] p-3.5 text-left flex flex-col gap-3 cursor-pointer"
     >
-      <div className="w-full aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-[#2B0E17] via-[#7A1629] to-brand-600 relative">
+      {/* Top Title + New / Status Pill */}
+      <div className="flex items-start justify-between gap-2.5 px-0.5">
+        <h3 className="font-extrabold text-[15.5px] sm:text-base text-slate-900 leading-snug line-clamp-2 flex-1">
+          {batch.name}
+        </h3>
+        {batch.is_new ? (
+          <span className="bevel-inset px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-brand-600 shrink-0">
+            New
+          </span>
+        ) : (
+          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+            unlocked ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' : 'bevel-inset text-slate-600'
+          }`}>
+            {unlocked ? 'Enrolled' : 'Locked'}
+          </span>
+        )}
+      </div>
+
+      {/* 16:9 Thumbnail with Bottom-Left Pill */}
+      <div className="w-full aspect-video rounded-[20px] overflow-hidden bg-gradient-to-br from-[#2B0E17] via-[#7A1629] to-brand-600 relative shadow-inner">
         {thumbSrc && !imgFailed ? (
           <img
             src={thumbSrc}
@@ -57,42 +79,47 @@ function CatalogBatchCard({ batch, adminLiveBatches, unlocked, onOpen }) {
             <p className="font-bold text-xs line-clamp-2 opacity-90">{batch.name}</p>
           </div>
         )}
-        <span className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shadow-sm ${
-          unlocked ? 'bg-emerald-600 text-white' : 'bg-slate-900/80 text-white'
-        }`}>
-          {unlocked ? 'ENROLLED' : 'LOCKED'}
+        <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-brand-600/95 text-white text-[10px] font-extrabold shadow-sm">
+          {unlocked ? 'Unlocked' : (Number(batch.price) > 0 ? `₹${batch.price}` : 'Course')}
         </span>
       </div>
 
-      <div className="px-1.5 pb-1 flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2.5">
-          <h3 className="font-extrabold text-[15px] sm:text-base text-slate-900 leading-snug line-clamp-2">
-            {batch.name}
-          </h3>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {batch.is_new && (
-              <span className="px-2.5 py-1 rounded-full bg-brand-100 text-brand-700 text-[11px] font-extrabold">
-                NEW
-              </span>
-            )}
-            {Number(batch.price) > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-brand-100 text-brand-700 text-[11px] font-extrabold">
-                ₹{batch.price}
-              </span>
-            )}
-            <span className="px-2.5 py-1 rounded-full bg-brand-50 text-slate-700 text-[11px] font-semibold">
-              {folders} {folders === 1 ? 'folder' : 'folders'}
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-brand-50 text-slate-700 text-[11px] font-semibold">
-              {files} {files === 1 ? 'file' : 'files'}
-            </span>
-          </div>
+      {/* Metadata Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="bevel-inset px-2.5 py-1 rounded-full text-slate-700 text-[11px] font-bold">
+            {folders} {folders === 1 ? 'Subject' : 'Subjects'}
+          </span>
+          <span className="bevel-inset px-2.5 py-1 rounded-full text-slate-700 text-[11px] font-bold">
+            {files} {files === 1 ? 'File' : 'Files'}
+          </span>
         </div>
-        <span className="w-10 h-10 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <ChevronRightIcon className="w-5 h-5" />
-        </span>
+        {Number(batch.price) > 0 ? (
+          <span className="text-sm font-extrabold text-brand-600">₹{batch.price}</span>
+        ) : (
+          <span className="text-xs font-extrabold text-emerald-600">FREE</span>
+        )}
       </div>
-    </button>
+
+      {/* Dual Bevel Action Row */}
+      <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onOpen(batch); }}
+          className="bevel-btn py-2.5 px-3 rounded-2xl text-xs font-extrabold text-slate-800 inline-flex items-center justify-center gap-1.5"
+        >
+          <span>Study</span>
+        </button>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onOpen(batch); }}
+          className="bevel-red-btn py-2.5 px-3 rounded-2xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+        >
+          <span>{unlocked ? 'Open Batch' : 'Explore Now'}</span>
+          <ChevronRightIcon className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -103,11 +130,25 @@ function LiveBatchCard({ batch, onOpen }) {
     : (batch.thumb_url || '');
 
   return (
-    <button
+    <div
       onClick={() => onOpen(batch)}
-      className="ed-card ed-card-hover w-full rounded-[26px] p-2.5 text-left flex flex-col gap-3 active:scale-[0.99] transition"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(batch); } }}
+      className="ed-card ed-card-hover w-full rounded-[26px] p-3.5 text-left flex flex-col gap-3 cursor-pointer"
     >
-      <div className="w-full aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-[#5B1324] to-brand-600 relative">
+      <div className="flex items-start justify-between gap-2.5 px-0.5">
+        <h3 className="font-extrabold text-[15.5px] sm:text-base text-slate-900 leading-snug line-clamp-2 flex-1">
+          {batch.name}
+        </h3>
+        {batch.is_new && (
+          <span className="bevel-inset px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-brand-600 shrink-0">
+            New
+          </span>
+        )}
+      </div>
+
+      <div className="w-full aspect-video rounded-[20px] overflow-hidden bg-gradient-to-br from-slate-900 via-[#5B1324] to-brand-600 relative shadow-inner">
         {thumbSrc && !imgFailed ? (
           <img
             src={thumbSrc}
@@ -123,38 +164,49 @@ function LiveBatchCard({ batch, onOpen }) {
             </span>
             <div className="flex items-center gap-2">
               <InstituteBuildingIcon className="w-6 h-6 text-rose-200" />
-              <span className="text-xs font-semibold text-white/80">Live Synced Batch</span>
+              <span className="text-xs font-semibold text-white/85">Live Synced Batch</span>
             </div>
           </div>
         )}
-      </div>
-
-      <div className="px-1.5 pb-1 flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
-          <h3 className="font-extrabold text-[15px] sm:text-base text-slate-900 leading-snug line-clamp-2">
-            {batch.name}
-          </h3>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {batch.is_new && (
-              <span className="px-2.5 py-1 rounded-full bg-brand-100 text-brand-700 text-[11px] font-extrabold">
-                NEW
-              </span>
-            )}
-            {Number(batch.price) > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-brand-100 text-brand-700 text-[11px] font-extrabold">
-                ₹{batch.price}
-              </span>
-            )}
-            <span className="px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold truncate max-w-[180px]">
-              {batch.institute_name}
-            </span>
-          </div>
-        </div>
-        <span className="w-10 h-10 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <ChevronRightIcon className="w-5 h-5" />
+        <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-brand-600/95 text-white text-[10px] font-extrabold shadow-sm truncate max-w-[160px]">
+          {batch.institute_name}
         </span>
       </div>
-    </button>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {Number(batch.extracted_count) > 0 && (
+            <span className="bevel-inset px-2.5 py-1 rounded-full text-slate-700 text-[11px] font-bold">
+              {batch.extracted_count} Videos
+            </span>
+          )}
+          <span className="bevel-inset px-2.5 py-1 rounded-full text-brand-700 text-[11px] font-bold truncate max-w-[170px]">
+            {batch.institute_name}
+          </span>
+        </div>
+        {Number(batch.price) > 0 && (
+          <span className="text-sm font-extrabold text-brand-600">₹{batch.price}</span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onOpen(batch); }}
+          className="bevel-btn py-2.5 px-3 rounded-2xl text-xs font-extrabold text-slate-800 inline-flex items-center justify-center gap-1.5"
+        >
+          <span>Study</span>
+        </button>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onOpen(batch); }}
+          className="bevel-red-btn py-2.5 px-3 rounded-2xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+        >
+          <span>Open Batch</span>
+          <ChevronRightIcon className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -242,18 +294,18 @@ export default function BatchPage() {
 
       {/* Enrolled vs All Courses Switcher */}
       {viewMode !== 'personal' && (
-      <div className="grid grid-cols-2 gap-1 bg-[#F2ECEC] p-1 rounded-full border border-[#E6DDDD] text-xs font-bold">
+      <div className="grid grid-cols-2 gap-1.5 bevel-inset p-1.5 rounded-full text-xs font-bold">
         <button
           type="button"
           onClick={() => setViewMode('enrolled')}
-          className={`py-2 rounded-full transition ${viewMode === 'enrolled' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'}`}
+          className={`py-2 rounded-full transition ${viewMode === 'enrolled' ? 'bevel-red-btn text-white' : 'text-slate-600'}`}
         >
           Enrolled Batches
         </button>
         <button
           type="button"
           onClick={() => setViewMode('all')}
-          className={`py-2 rounded-full transition ${viewMode === 'all' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'}`}
+          className={`py-2 rounded-full transition ${viewMode === 'all' ? 'bevel-red-btn text-white' : 'text-slate-600'}`}
         >
           All Courses
         </button>
@@ -261,7 +313,7 @@ export default function BatchPage() {
       )}
 
       {/* Search */}
-      <div className="bg-white border border-[#DCD4D4] rounded-full px-4 py-2.5 flex items-center gap-3 focus-within:border-brand-600 transition">
+      <div className="bevel-inset rounded-full px-4 py-2.5 flex items-center gap-3 focus-within:ring-2 focus-within:ring-brand-200 transition">
         <SearchIcon className="w-4 h-4 text-slate-500 shrink-0" />
         <input
           value={query}

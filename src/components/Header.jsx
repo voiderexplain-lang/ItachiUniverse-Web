@@ -28,7 +28,7 @@ export default function Header() {
           </span>
         </button>
 
-        <nav className="flex items-center gap-1 bg-[#F5F0F0] p-1 rounded-full border border-[#EAE2E2]">
+        <nav className="flex items-center gap-1 bevel-inset p-1 rounded-full">
           {navItems.map(({ id, label, Icon }) => {
             const active = activeTab === id;
             return (
@@ -36,7 +36,7 @@ export default function Header() {
                 key={id}
                 onClick={() => navigate(id)}
                 className={`px-4 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-                  active ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  active ? 'bevel-red-btn text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

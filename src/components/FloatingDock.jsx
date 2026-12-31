@@ -29,7 +29,7 @@ export default function FloatingDock() {
                 key={id}
                 onClick={() => navigate(id)}
                 className={`flex flex-col items-center justify-center py-2 px-1 rounded-full text-[10px] font-bold transition-all active:scale-[0.96] ${
-                  active ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                  active ? 'bevel-red-btn text-white' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <Icon className="w-4 h-4 mb-0.5" />
