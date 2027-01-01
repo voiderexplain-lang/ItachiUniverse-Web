@@ -158,18 +158,13 @@ function LiveBatchCard({ batch, defaultThumbUrl, onOpen }) {
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full p-4 flex flex-col justify-between text-white">
-            <span className="self-start px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold truncate max-w-full">
-              {batch.institute_name}
-            </span>
-            <div className="flex items-center gap-2">
-              <InstituteBuildingIcon className="w-6 h-6 text-rose-200" />
-              <span className="text-xs font-semibold text-white/85">Live Synced Batch</span>
-            </div>
+          <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white gap-2">
+            <img src="/logo.png" alt="" className="w-11 h-11 rounded-xl bg-white/95 p-1 object-contain shadow" />
+            <p className="font-bold text-xs line-clamp-2 opacity-90">{batch.name}</p>
           </div>
         )}
-        <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-brand-600/95 text-white text-[10px] font-extrabold shadow-sm truncate max-w-[160px]">
-          {batch.institute_name}
+        <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-brand-600/95 text-white text-[10px] font-extrabold shadow-sm">
+          Course
         </span>
       </div>
 
@@ -180,8 +175,8 @@ function LiveBatchCard({ batch, defaultThumbUrl, onOpen }) {
               {batch.extracted_count} Videos
             </span>
           )}
-          <span className="bevel-inset px-2.5 py-1 rounded-full text-brand-700 text-[11px] font-bold truncate max-w-[170px]">
-            {batch.institute_name}
+          <span className="bevel-inset px-2.5 py-1 rounded-full text-slate-700 text-[11px] font-bold">
+            Batch
           </span>
         </div>
         {Number(batch.price) > 0 && (
@@ -257,7 +252,7 @@ export default function BatchPage() {
 
   const filteredAdminLive = useMemo(() => {
     const topLevel = adminLiveBatches.filter(
-      (b) => (!(Array.isArray(b.parent_batch_ids) && b.parent_batch_ids.length > 0) && (!b.parent_batch_id || Number(b.parent_batch_id) <= 0)) && (!q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q))
+      (b) => (!(Array.isArray(b.parent_batch_ids) && b.parent_batch_ids.length > 0) && (!b.parent_batch_id || Number(b.parent_batch_id) <= 0)) && (!q || `${b.name} $Course`.toLowerCase().includes(q))
     );
     if (viewMode === 'enrolled' && !isAdmin && !(isPremium && allBatchesAllowed)) {
       return [];
@@ -266,7 +261,7 @@ export default function BatchPage() {
   }, [adminLiveBatches, q, viewMode, isAdmin, isPremium, allBatchesAllowed]);
 
   const filteredPersonal = useMemo(
-    () => personalLiveBatches.filter((b) => !q || `${b.name} ${b.institute_name}`.toLowerCase().includes(q)),
+    () => personalLiveBatches.filter((b) => !q || `${b.name} $Course`.toLowerCase().includes(q)),
     [personalLiveBatches, q]
   );
 
@@ -423,7 +418,7 @@ export default function BatchPage() {
                   >
                     <div className="min-w-0 space-y-1.5">
                       <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-bold">
-                        {b.institute_name}
+                        Course
                       </span>
                       <h3 className="font-extrabold text-sm text-slate-900 line-clamp-2">{b.name}</h3>
                     </div>

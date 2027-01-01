@@ -173,7 +173,7 @@ export default function CourseDetailPage() {
           .map((lb) => ({
             id: `livebatch:${lb.session_id}:${lb.course_id}`,
             title: lb.name,
-            subtitle: `${lb.institute_name || 'Live Course'}${Number(lb.extracted_count) > 0 ? ` • ${lb.extracted_count} videos` : ''}`,
+            subtitle: Number(lb.extracted_count) > 0 ? `${lb.extracted_count} Videos` : 'Open Folder',
             type: 'LIVE_BATCH',
             _liveBatch: lb
           }));
@@ -516,7 +516,7 @@ export default function CourseDetailPage() {
                     ? { label: 'Live Meeting', btn: 'Join Now', bg: 'bg-violet-50 text-violet-700', btnCls: 'bg-violet-600 hover:bg-violet-700 text-white' }
                     : kind === 'form'
                       ? { label: 'Form / Quiz Link', btn: 'Open Form', bg: 'bg-amber-50 text-amber-700', btnCls: 'bg-amber-600 hover:bg-amber-700 text-white' }
-                      : { label: 'External Link', btn: 'Open Link', bg: 'bg-brand-50 text-brand-700', btnCls: 'bg-brand-600 hover:bg-brand-700 text-white' };
+                      : { label: 'Web Link', btn: 'Open Link', bg: 'bg-brand-50 text-brand-700', btnCls: 'bg-brand-600 hover:bg-brand-700 text-white' };
 
               return (
                 <div key={`lnk-${item.id}`} className="ed-card ed-card-hover w-full rounded-3xl p-4 flex items-center justify-between gap-3 border border-slate-200/80">

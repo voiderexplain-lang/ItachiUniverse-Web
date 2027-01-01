@@ -173,6 +173,10 @@ export default function PdfModal() {
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [zoom, setZoom] = useState(1);
+  const [pinchScale, setPinchScale] = useState(1);
+  const pinchStartDistRef = useRef(0);
+  const pinchBaseZoomRef = useRef(1);
+  const lastTapRef = useRef(0);
   const [containerWidth, setContainerWidth] = useState(360);
   const [loading, setLoading] = useState(true);
   const [loadedBytes, setLoadedBytes] = useState(0);
@@ -343,6 +347,50 @@ export default function PdfModal() {
     }
   };
 
+  const getTouchDistance = (touches) => {
+    if (!touches || touches.length < 2) return 0;
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.hypot(dx, dy);
+  };
+
+  const handleViewportTouchStart = (e) => {
+    if (e.touches && e.touches.length === 2) {
+      pinchStartDistRef.current = getTouchDistance(e.touches);
+      pinchBaseZoomRef.current = zoom;
+      setPinchScale(1);
+    } else if (e.touches && e.touches.length === 1) {
+      const now = Date.now();
+      if (now - lastTapRef.current < 280) {
+        setZoom((z) => (z > 1.15 ? 1 : 1.75));
+        lastTapRef.current = 0;
+      } else {
+        lastTapRef.current = now;
+      }
+    }
+  };
+
+  const handleViewportTouchMove = (e) => {
+    if (e.touches && e.touches.length === 2 && pinchStartDistRef.current > 10) {
+      const dist = getTouchDistance(e.touches);
+      if (dist > 0) {
+        const ratio = Math.max(0.5, Math.min(2.4, dist / pinchStartDistRef.current));
+        setPinchScale(ratio);
+      }
+    }
+  };
+
+  const handleViewportTouchEnd = () => {
+    if (pinchStartDistRef.current > 0) {
+      const nextZoom = Math.max(0.75, Math.min(3.0, Number((pinchBaseZoomRef.current * pinchScale).toFixed(2))));
+      pinchStartDistRef.current = 0;
+      setPinchScale(1);
+      if (Math.abs(nextZoom - zoom) >= 0.05) {
+        setZoom(nextZoom);
+      }
+    }
+  };
+
   const handleDownload = () => {
     recordDownload(filename);
     if (!isNativeApp() && pdfBytesRef.current) {
@@ -382,7 +430,7 @@ export default function PdfModal() {
         <div className="px-3.5 sm:px-5 py-2.5 bg-white border-b border-[#EDE8E8] flex items-center justify-between gap-2.5 shrink-0">
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-600">
-              Online PDF Reader {numPages > 0 ? `• Page ${currentPage} / ${numPages}` : ''}
+              PDF Notes {numPages > 0 ? `• Page ${currentPage} / ${numPages}` : ''}
             </p>
             <h3 className="font-bold text-xs sm:text-sm text-slate-900 truncate">{filename}</h3>
           </div>
@@ -453,7 +501,7 @@ export default function PdfModal() {
               </button>
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
+                onClick={() => setZoom((z) => Math.min(3.0, Number((z + 0.25).toFixed(2))))}
                 className="w-7 h-7 rounded-full bg-[#FAF7F7] border border-[#EDE8E8] font-extrabold text-slate-700"
                 title="Zoom In"
               >
@@ -464,18 +512,18 @@ export default function PdfModal() {
         )}
 
         {/* Main PDF Scroll Viewport */}
-        <div ref={scrollRef} className="flex-1 overflow-auto p-2.5 sm:p-5">
+        <div ref={scrollRef} onTouchStart={handleViewportTouchStart} onTouchMove={handleViewportTouchMove} onTouchEnd={handleViewportTouchEnd} onTouchCancel={handleViewportTouchEnd} className="flex-1 overflow-auto p-2.5 sm:p-5 touch-pan-x touch-pan-y">
           {loading ? (
             <div className="h-full flex flex-col items-center justify-center gap-3 text-center p-6">
               <div className="w-10 h-10 rounded-full border-[3px] border-brand-600 border-t-transparent animate-spin" />
               <div>
                 <p className="font-extrabold text-sm text-slate-900">Loading PDF{mbText}...</p>
-                <p className="text-xs text-slate-500 mt-0.5">Rendering pages for online reading</p>
+                <p className="text-xs text-slate-500 mt-0.5">Opening PDF...</p>
               </div>
             </div>
           ) : error ? (
             <div className="h-full flex flex-col items-center justify-center gap-3 text-center p-6 max-w-sm mx-auto">
-              <p className="font-extrabold text-sm text-slate-900">Unable to load PDF inline</p>
+              <p className="font-extrabold text-sm text-slate-900">Could not open PDF</p>
               <p className="text-xs text-slate-500">{error}</p>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
@@ -488,7 +536,7 @@ export default function PdfModal() {
               </div>
             </div>
           ) : pdfDoc ? (
-            <div className="space-y-3 sm:space-y-4 pb-6">
+            <div className="space-y-3 sm:space-y-4 pb-6 origin-top-left transition-transform duration-75" style={pinchScale !== 1 ? { transform: `scale(${pinchScale})` } : undefined}>
               {pagesArray.map((pageNum) => (
                 <PdfPageCanvas
                   key={`${pageNum}-${zoom}`}

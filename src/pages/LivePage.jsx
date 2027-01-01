@@ -150,7 +150,7 @@ export default function LivePage() {
                   <div className="min-w-0">
                     <p className="font-bold text-sm text-slate-900 truncate">{item.title}</p>
                     <p className="text-[11px] text-slate-500 truncate">
-                      {item.institute_name}{item.course_name ? ` • ${item.course_name}` : ''}
+                      {item.course_name || 'Live Class'}
                     </p>
                     {item.scheduled_at && (
                       <p className="text-[10px] font-bold text-brand-600 mt-0.5">{item.scheduled_at}</p>
@@ -181,7 +181,7 @@ export default function LivePage() {
                   <div className="min-w-0">
                     <p className="font-bold text-sm text-slate-900 truncate">{item.title}</p>
                     <p className="text-[11px] text-slate-500 truncate">
-                      {item.institute_name}{item.course_name ? ` • ${item.course_name}` : ''}
+                      {item.course_name || 'Live Class'}
                     </p>
                     {item.scheduled_at && (
                       <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold">
@@ -243,7 +243,7 @@ export default function LivePage() {
                   </div>
                   <div className="min-w-0">
                     <p className="font-bold text-sm text-slate-900 truncate">{b.name}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{b.institute_name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">Live Batch</p>
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-brand-600 text-white text-xs font-bold shrink-0">Open</span>

@@ -120,10 +120,10 @@ export default function LessonPlayerPage() {
           if (!list.length && res?.message) setError(res.message);
         }
         if (!active) return;
-        if (!list.length) setError((prev) => prev || 'No playable stream available for this lecture.');
+        if (!list.length) setError((prev) => prev || 'Video is not available right now.');
         setStreams(list);
       } catch (err) {
-        if (active) setError(err.message || 'Failed to load video stream');
+        if (active) setError(err.message || 'Could not load video.');
       } finally {
         if (active) setLoading(false);
       }
@@ -194,7 +194,7 @@ export default function LessonPlayerPage() {
     setSelectedIdx(newIdx);
     setSelectedHlsLevel(-1);
     setOpenMenu(null);
-    const label = streams[newIdx]?.label || streams[newIdx]?.quality || `Stream ${newIdx + 1}`;
+    const label = streams[newIdx]?.label || streams[newIdx]?.quality || `Quality ${newIdx + 1}`;
     notify(`Quality switched to ${label}`);
   };
 
@@ -279,7 +279,7 @@ export default function LessonPlayerPage() {
           {loading ? (
             <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center gap-2 text-xs font-semibold text-slate-300">
               <div className="w-8 h-8 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
-              <span>Loading video stream...</span>
+              <span>Loading video...</span>
             </div>
           ) : webBlockedGlobal ? (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-950 text-white space-y-3">
@@ -352,7 +352,7 @@ export default function LessonPlayerPage() {
                     </>
                   ) : streams.length > 0 ? (
                     streams.map((st, idx) => {
-                      const lbl = st.label || st.quality || (st.height ? `${st.height}p` : `Stream ${idx + 1}`);
+                      const lbl = st.label || st.quality || (st.height ? `${st.height}p` : `Quality ${idx + 1}`);
                       return (
                         <button key={idx} onClick={() => handleStreamSelect(idx)} className={`w-full px-2.5 py-2 rounded-xl text-left text-xs font-bold flex items-center justify-between ${selectedIdx === idx ? 'bg-brand-50 text-brand-600' : 'text-slate-700 hover:bg-slate-50'}`}>
                           <span className="truncate">{lbl}</span>{selectedIdx === idx && <CheckmarkIcon className="w-3.5 h-3.5 shrink-0" />}
@@ -407,14 +407,7 @@ export default function LessonPlayerPage() {
                 </button>
               </>
             )}
-            {prefs?.defaultPlayer === 'External Player' && activeStream?.url && (
-              <button
-                onClick={() => nativeOpenExternal(activeStream.url)}
-                className="px-3 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold"
-              >
-                Open External
-              </button>
-            )}
+            
           </div>
         </div>
       </div>

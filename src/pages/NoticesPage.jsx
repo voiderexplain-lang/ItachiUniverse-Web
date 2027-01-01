@@ -142,7 +142,7 @@ export default function NoticesPage() {
                     <div className="min-w-0">
                       <p className="font-bold text-sm text-slate-900 truncate">{item.title}</p>
                       <p className="text-[11px] text-slate-500 truncate">
-                        {item.institute_name}{item.course_name ? ` • ${item.course_name}` : ''}{item.folder_path ? ` • ${item.folder_path}` : ''}
+                        {item.course_name || 'New Upload'}{item.folder_path ? ` • ${item.folder_path}` : ''}
                       </p>
                     </div>
                   </div>

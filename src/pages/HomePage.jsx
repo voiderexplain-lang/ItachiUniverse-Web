@@ -40,7 +40,7 @@ export default function HomePage() {
     const out = [];
     catalogBatches.forEach((b) => {
       if ((b.name || '').toLowerCase().includes(q)) {
-        out.push({ key: `cat-${b.id}`, title: b.name, sub: 'Catalog', onClick: () => openCatalogBatch(b) });
+        out.push({ key: `cat-${b.id}`, title: b.name, sub: 'Course', onClick: () => openCatalogBatch(b) });
       }
     });
     [...adminLiveBatches, ...personalLiveBatches].forEach((b) => {
@@ -48,7 +48,7 @@ export default function HomePage() {
         out.push({
           key: `live-${b.session_id}-${b.course_id}`,
           title: b.name,
-          sub: b.institute_name,
+          sub: 'Batch',
           onClick: () => openLiveBatch(b)
         });
       }
@@ -269,7 +269,7 @@ export default function HomePage() {
                 >
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">{item.title}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{item.institute_name}{item.course_name ? ` • ${item.course_name}` : ''}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{item.course_name || 'Class'}</p>
                   </div>
                   <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${item.is_live_now ? 'bg-brand-600 text-white' : 'bg-emerald-50 text-emerald-700'}`}>
                     {item.is_live_now ? 'LIVE' : (isPdf ? 'NEW PDF' : 'NEW')}

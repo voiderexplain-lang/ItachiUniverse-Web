@@ -54,7 +54,7 @@ function ModalShell({ title, onClose, children }) {
   );
 }
 
-const PLAYER_OPTIONS = ['Built-in HLS Player', 'External Player'];
+const PLAYER_OPTIONS = ['Built-in Player'];
 
 export default function SettingPage() {
   const {
